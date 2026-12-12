@@ -712,15 +712,12 @@ async def test_stopping_ioreg_stops_pipeline_children(mocker, monkeypatch, tmp_p
         assert launched_commands.call_count == 1
         for pid_file in pid_files:
             probe_pid = int(pid_file.read_text())
-            for _ in range(100):
-                try:
-                    if psutil.Process(probe_pid).status() == psutil.STATUS_ZOMBIE:
-                        break
-                except psutil.NoSuchProcess:
-                    break
-                await asyncio.sleep(0.01)
-            else:
-                pytest.fail(f"Pipeline child {probe_pid} survived stopping the reading")
+            with contextlib.suppress(psutil.NoSuchProcess):
+                child = psutil.Process(probe_pid)
+                deadline = time.monotonic() + 1
+                while child.status() != psutil.STATUS_ZOMBIE:
+                    assert time.monotonic() < deadline, f"Pipeline child {probe_pid} survived stopping the reading"
+                    await asyncio.sleep(0.01)
     finally:
         creation_can_finish.set()
         reading.cancel()

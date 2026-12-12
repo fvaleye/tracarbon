@@ -104,7 +104,7 @@ ignore = ["S603", "UP006", "UP007", "UP035"]
 force-single-line = true
 
 [tool.ruff.lint.mccabe]
-max-complexity = 13
+max-complexity = 10
 
 [tool.pytest.ini_options]
 addopts = "--cov=tracarbon -v --strict-config --strict-markers"
