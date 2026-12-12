@@ -7,6 +7,7 @@ from urllib.parse import parse_qs
 from urllib.parse import urlparse
 
 import pytest
+from pytest_mock import MockerFixture
 
 from tracarbon.hardwares.cloud_providers import AWS
 from tracarbon.hardwares.cloud_providers import GCP
@@ -69,8 +70,10 @@ def test_carbon_intensity_cache_expires_across_event_loops(mocker, source):
 
 
 @pytest.mark.parametrize("changed_field", ["name", "co2signal_api_key"])
-def test_carbon_intensity_cache_respects_configuration_changes(mocker, changed_field):
-    request = mocker.patch.object(Country, "request", return_value={"carbonIntensity": 100.0})
+def test_carbon_intensity_cache_respects_configuration_changes(mocker: MockerFixture, changed_field: str) -> None:
+    request = mocker.patch.object(
+        Country, "request", side_effect=[{"carbonIntensity": 100.0}, RuntimeError("api failed"), {"carbonIntensity": 0}]
+    )
     country = Country(
         name="FR",
         co2signal_api_key="API_KEY",
@@ -81,12 +84,14 @@ def test_carbon_intensity_cache_respects_configuration_changes(mocker, changed_f
     assert request.await_count == 1
 
     setattr(country, changed_field, "changed")
-    request.return_value = {"carbonIntensity": 200.0}
-    assert asyncio.run(country.get_latest_co2g_kwh()) == 200.0
-    assert request.await_count == 2
+    with pytest.raises(RuntimeError, match="api failed"):
+        asyncio.run(country.get_latest_co2g_kwh())
+
+    assert asyncio.run(country.get_latest_co2g_kwh()) == 0.0
+    assert request.await_count == 3
 
 
-async def test_france_location_should_return_latest_known(mocker):
+async def test_france_location_should_return_latest_known(mocker: MockerFixture) -> None:
     co2_expected = 51.1
     response = {
         "countryCode": "FR",
@@ -114,6 +119,7 @@ async def test_france_location_should_return_latest_known(mocker):
     assert country.name == "fr"
     assert country.co2g_kwh == co2_expected
     assert country.co2g_kwh_source == CarbonIntensitySource.CO2SignalAPI
+    assert country.carbon_intensity_metadata.zone == "FR"
 
 
 async def test_france_location_with_recent_api_versions_should_return_latest_known(
@@ -260,6 +266,50 @@ async def test_carbon_intensity_metadata_marks_api_fallback(mocker):
     )
 
 
+@pytest.mark.parametrize(
+    "response",
+    [
+        {"carbonIntensity": 999.0, "emissionFactorType": "invalid"},
+        {"carbonIntensity": "NaN"},
+        {"carbonIntensity": "Infinity"},
+        {"carbonIntensity": False},
+    ],
+    ids=["invalid-metadata", "nan", "infinity", "boolean"],
+)
+async def test_invalid_refresh_keeps_the_last_reading(mocker: MockerFixture, response: dict[str, object]) -> None:
+    last_reading = 74.0
+    mocker.patch.object(Country, "request", return_value=response)
+    country = Country(
+        name="FR",
+        co2signal_api_key="API_KEY",
+        co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI,
+        co2g_kwh=last_reading,
+    )
+
+    result = await country.get_latest_co2g_kwh()
+
+    assert result == last_reading
+    assert country.carbon_intensity_metadata.fallback_used
+    assert country.carbon_intensity_metadata.co2g_kwh == result
+
+
+@pytest.mark.parametrize(
+    "response",
+    [{"carbonIntensity": 999.0, "emissionFactorType": "invalid"}, {"data": None}],
+    ids=["invalid-metadata", "missing-payload"],
+)
+async def test_invalid_first_reading_cannot_be_used_as_a_fallback(
+    mocker: MockerFixture, response: dict[str, object]
+) -> None:
+    mocker.patch.object(Country, "request", return_value=response)
+    country = Country(name="FR", co2signal_api_key="API_KEY", co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI)
+
+    with pytest.raises(ValueError):
+        await country.get_latest_co2g_kwh()
+
+    assert country.co2g_kwh is None
+
+
 async def test_carbon_intensity_api_failure_without_fallback_raises(mocker):
     mocker.patch.object(Country, "request", side_effect=RuntimeError("api failed"))
     country = Country(
@@ -336,7 +386,7 @@ def test_get_location_without_api_key_resolves_countries_worldwide(mocker, count
 
     assert country.name == country_code_alpha_iso_2
     assert country.co2g_kwh_source == CarbonIntensitySource.FILE
-    assert country.co2g_kwh > 0
+    assert country.co2g_kwh is not None and country.co2g_kwh > 0
 
 
 def test_get_location_without_api_key_warns_that_direct_emission_factors_are_unavailable(mocker, caplog):

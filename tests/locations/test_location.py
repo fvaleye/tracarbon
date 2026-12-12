@@ -12,7 +12,9 @@ from tracarbon.exceptions import CountryIsMissing
 from tracarbon.hardwares import CloudProviders
 from tracarbon.locations import AWSLocation
 from tracarbon.locations import CarbonIntensitySource
+from tracarbon.locations import CloudLocation
 from tracarbon.locations import Country
+from tracarbon.locations import EmissionFactorType
 from tracarbon.locations import Location
 from tracarbon.locations import location
 from tracarbon.locations.country import AzureLocation
@@ -27,6 +29,15 @@ async def test_request_times_out(monkeypatch):
     monkeypatch.setattr(location, "REQUEST_TIMEOUT_IN_SECONDS", 0.05)
     async with RawTestServer(answer_late) as server:
         with pytest.raises(asyncio.TimeoutError):
+            await Location.request(str(server.make_url("/")))
+
+
+async def test_request_rejects_a_json_array_instead_of_a_reading() -> None:
+    async def respond(request: web.BaseRequest) -> web.Response:
+        return web.json_response([{"carbonIntensity": 42.0}])
+
+    async with RawTestServer(respond) as server:
+        with pytest.raises(ValueError):
             await Location.request(str(server.make_url("/")))
 
 
@@ -195,9 +206,29 @@ def test_cloud_location_rejects_unknown_regions(location_type, provider_name, re
         pytest.param(AzureLocation, "East US", "Azure(East US)", 415.755, id="azure-us"),
     ],
 )
-def test_cloud_location_loads_bundled_carbon_intensity(location_type, region_name, expected_name, co2g_kwh):
+async def test_cloud_location_loads_bundled_carbon_intensity(
+    location_type: type[CloudLocation], region_name: str, expected_name: str, co2g_kwh: float
+) -> None:
     location = location_type(region_name=region_name)
+
+    latest = await location.get_latest_co2g_kwh()
+    bundled = await location.get_co2g_kwh()
 
     assert location.name == expected_name
     assert location.co2g_kwh == pytest.approx(co2g_kwh)
+    assert latest == bundled == location.co2g_kwh
     assert location.co2g_kwh_source is CarbonIntensitySource.FILE
+    assert location.carbon_intensity_metadata.zone == expected_name
+    assert location.carbon_intensity_metadata.co2g_kwh == latest
+
+
+async def test_cloud_location_keeps_the_configured_electricity_maps_factor() -> None:
+    location = AWSLocation(
+        region_name="eu-west-1",
+        co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI,
+        emission_factor_type=EmissionFactorType.DIRECT,
+    )
+
+    await location.get_latest_co2g_kwh()
+
+    assert location.carbon_intensity_metadata.emission_factor_type is EmissionFactorType.DIRECT
