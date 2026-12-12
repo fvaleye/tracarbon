@@ -225,6 +225,36 @@ async def test_carbon_usage_includes_carbon_intensity_metadata(mocker):
     )
 
 
+async def test_invalid_refresh_keeps_the_intensity_used_for_emissions_and_its_metadata_together(mocker):
+    country = Country(
+        name="FR",
+        co2signal_api_key="API_KEY",
+        co2signal_url="https://api.electricitymaps.com/v4/carbon-intensity/latest",
+        co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI,
+    )
+    clock = mocker.patch("tracarbon.locations.country.time")
+    clock.monotonic.return_value = 0
+    mocker.patch.object(
+        Country,
+        "request",
+        side_effect=[{"carbonIntensity": 51.1}, {"carbonIntensity": 555.0, "emissionFactorType": "invalid"}],
+    )
+    mocker.patch.object(
+        CarbonEmission,
+        "get_energy_usage",
+        return_value=EnergyUsage(host_energy_usage=1.0, interval_joules={UsageType.HOST: 3600.0}),
+    )
+    emission = CarbonEmission(location=country)
+    await country.get_latest_co2g_kwh()
+    clock.monotonic.return_value = 3600
+
+    usage = await emission.get_co2_usage()
+
+    assert usage.carbon_intensity_metadata.fallback_used
+    assert usage.carbon_intensity_metadata.co2g_kwh == 51.1
+    assert usage.host_carbon_usage == pytest.approx(0.0511)
+
+
 async def test_carbon_emission_leaves_out_the_window_of_a_failed_reading(mocker):
     readings = [EnergyUsage(host_energy_usage=60.0), OSError("sensor unavailable")] + [
         EnergyUsage(host_energy_usage=60.0)

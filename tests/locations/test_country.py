@@ -81,9 +81,14 @@ def test_carbon_intensity_cache_respects_configuration_changes(mocker, changed_f
     assert request.await_count == 1
 
     setattr(country, changed_field, "changed")
+    request.side_effect = TimeoutError
+    with pytest.raises(TimeoutError):
+        asyncio.run(country.get_latest_co2g_kwh())
+
+    request.side_effect = None
     request.return_value = {"carbonIntensity": 200.0}
     assert asyncio.run(country.get_latest_co2g_kwh()) == 200.0
-    assert request.await_count == 2
+    assert request.await_count == 3
 
 
 async def test_france_location_should_return_latest_known(mocker):
