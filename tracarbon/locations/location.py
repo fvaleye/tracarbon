@@ -1,8 +1,7 @@
+import math
 from abc import ABC
 from abc import abstractmethod
 from enum import Enum
-from typing import Any
-from typing import Dict
 
 import orjson
 from loguru import logger
@@ -45,6 +44,36 @@ class CarbonIntensityMetadata(BaseModel):
     estimation_method: str | None = None
     fallback_used: bool = False
 
+    @classmethod
+    def from_api_response(
+        cls,
+        response: dict[str, object],
+        *,
+        source: CarbonIntensitySource,
+        zone: str,
+        emission_factor_type: EmissionFactorType | None,
+    ) -> "CarbonIntensityMetadata":
+        """Read a flat Electricity Maps response or a nested CO2 Signal response."""
+        payload = response.get("data", response)
+        if not isinstance(payload, dict):
+            raise ValueError("Expected an object containing carbonIntensity.")
+        value = payload["carbonIntensity"]
+        metadata = cls.model_validate(
+            {
+                "source": source,
+                "co2g_kwh": value,
+                "zone": payload.get("zone") or response.get("countryCode") or zone,
+                "datetime": payload.get("datetime"),
+                "updated_at": payload.get("updatedAt"),
+                "emission_factor_type": payload.get("emissionFactorType") or emission_factor_type,
+                "is_estimated": payload.get("isEstimated"),
+                "estimation_method": payload.get("estimationMethod"),
+            }
+        )
+        if isinstance(value, bool) or metadata.co2g_kwh is None or not math.isfinite(metadata.co2g_kwh):
+            raise ValueError("carbonIntensity must be a finite number.")
+        return metadata
+
 
 class Location(ABC, BaseModel):
     """
@@ -60,7 +89,7 @@ class Location(ABC, BaseModel):
     carbon_intensity_metadata: CarbonIntensityMetadata = Field(default_factory=CarbonIntensityMetadata)
 
     @classmethod
-    async def request(cls, url: str, headers: Dict[str, str] | None = None) -> Dict[str, Any]:
+    async def request(cls, url: str, headers: dict[str, str] | None = None) -> dict[str, object]:
         """
         Launch an async request.
 
@@ -76,8 +105,10 @@ class Location(ABC, BaseModel):
                 try:
                     logger.info(f"Sending request to the url: {url}.")
                     response.raise_for_status()
-                    text = await response.text()
-                    return orjson.loads(text)
+                    data = orjson.loads(await response.text())
+                    if not isinstance(data, dict):
+                        raise ValueError("Expected a JSON object in the carbon intensity response.")
+                    return data
                 except Exception as exception:
                     logger.exception(f"Failed to request this url: {url}")
                     raise exception

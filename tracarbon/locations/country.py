@@ -4,7 +4,6 @@ import os
 import time
 import warnings
 from typing import Any
-from typing import cast
 from urllib.parse import urlencode
 from urllib.parse import urlparse
 
@@ -45,23 +44,19 @@ class Country(Location):
     _carbon_intensity_cache_key: tuple[str, str] | None = PrivateAttr(default=None)
     _carbon_intensity_expires_at: float = PrivateAttr(default=0.0)
 
-    def _update_carbon_intensity_metadata(
-        self,
-        response: dict[str, Any] | None = None,
-    ) -> None:
-        payload = response.get("data", response) if response else {}
-        emission_factor_type = payload.get("emissionFactorType")
-        if not emission_factor_type and self.co2g_kwh_source == CarbonIntensitySource.ElectricityMapsAPI:
-            emission_factor_type = self.emission_factor_type.value
-        self.carbon_intensity_metadata = CarbonIntensityMetadata(
+    def _require_co2g_kwh(self) -> float:
+        if self.co2g_kwh is None:
+            raise CountryIsMissing(f"No carbon intensity is available for {self.name}.")
+        return self.co2g_kwh
+
+    def _metadata_for_reading(self, co2g_kwh: float) -> CarbonIntensityMetadata:
+        return CarbonIntensityMetadata(
             source=self.co2g_kwh_source,
-            co2g_kwh=self.co2g_kwh,
-            zone=payload.get("zone") or (response or {}).get("countryCode") or self.name,
-            datetime=payload.get("datetime"),
-            updated_at=payload.get("updatedAt"),
-            emission_factor_type=EmissionFactorType(emission_factor_type) if emission_factor_type else None,
-            is_estimated=payload.get("isEstimated"),
-            estimation_method=payload.get("estimationMethod"),
+            co2g_kwh=co2g_kwh,
+            zone=self.name,
+            emission_factor_type=(
+                self.emission_factor_type if self.co2g_kwh_source == CarbonIntensitySource.ElectricityMapsAPI else None
+            ),
         )
 
     @classmethod
@@ -199,19 +194,19 @@ class Country(Location):
         :return: the latest CO2g_kwh
         """
         if self.co2g_kwh_source == CarbonIntensitySource.FILE:
-            if self.co2g_kwh is None:
-                raise CountryIsMissing(f"No carbon intensity is available for {self.name}.")
+            co2g_kwh = self._require_co2g_kwh()
             self.carbon_intensity_metadata = self.carbon_intensity_metadata.model_copy(
-                update={"co2g_kwh": self.co2g_kwh, "zone": self.name}
+                update={"co2g_kwh": co2g_kwh, "zone": self.name}
             )
-            return self.co2g_kwh
+            return co2g_kwh
 
         if not self.co2signal_api_key:
             raise CO2SignalAPIKeyIsMissing()
 
         if self.co2g_kwh_source == CarbonIntensitySource.ElectricityMapsAPI:
+            factor_type = self.emission_factor_type
             query = {
-                "emissionFactorType": self.emission_factor_type.value,
+                "emissionFactorType": factor_type.value,
             }
             if self.data_center_provider and self.data_center_region:
                 query["dataCenterProvider"] = self.data_center_provider
@@ -220,6 +215,7 @@ class Country(Location):
                 query["zone"] = self.name
             url = f"{self.co2signal_url}?{urlencode(query)}"
         else:
+            factor_type = None
             url = f"{self.co2signal_url}{self.name}"
 
         cache_key = (url, self.co2signal_api_key)
@@ -238,19 +234,18 @@ class Country(Location):
                 headers={"auth-token": self.co2signal_api_key},
             )
             logger.debug(f"Response from the {url}: {response}.")
-            raw_response = response
-            if "data" in response:
-                response = response["data"]
-            self.co2g_kwh = float(response["carbonIntensity"])
-            self._update_carbon_intensity_metadata(response=raw_response)
+            self.carbon_intensity_metadata = CarbonIntensityMetadata.from_api_response(
+                response, source=self.co2g_kwh_source, zone=self.name, emission_factor_type=factor_type
+            )
+            self.co2g_kwh = self.carbon_intensity_metadata.co2g_kwh
             self._carbon_intensity_cache_key = cache_key
             self._carbon_intensity_expires_at = time.monotonic() + 3600
             logger.info(f"The latest carbon intensity of your country {self.name} is: {self.co2g_kwh} CO2g/kwh.")
         except Exception:
-            if self.co2g_kwh is None:
+            if self.co2g_kwh is None or self._carbon_intensity_cache_key not in (None, cache_key):
                 raise
             if self.carbon_intensity_metadata.co2g_kwh is None:
-                self._update_carbon_intensity_metadata()
+                self.carbon_intensity_metadata = self._metadata_for_reading(self.co2g_kwh)
             self.carbon_intensity_metadata = self.carbon_intensity_metadata.model_copy(update={"fallback_used": True})
             self._carbon_intensity_cache_key = cache_key
             self._carbon_intensity_expires_at = time.monotonic() + 60
@@ -259,7 +254,7 @@ class Country(Location):
                 f"Please check your API configuration."
                 f"Fallback to use the last known CO2g/kWh of your location {self.co2g_kwh}"
             )
-        return self.co2g_kwh
+        return self._require_co2g_kwh()
 
     def __hash__(self) -> int:
         return hash(self.name)
@@ -326,8 +321,9 @@ class CloudLocation(Country):
 
         :return: the latest co2g_kwh
         """
-        self._update_carbon_intensity_metadata()
-        return cast(float, self.co2g_kwh)
+        co2g_kwh = self._require_co2g_kwh()
+        self.carbon_intensity_metadata = self._metadata_for_reading(co2g_kwh)
+        return co2g_kwh
 
     async def get_co2g_kwh(self) -> float:
         """
@@ -335,7 +331,7 @@ class CloudLocation(Country):
 
         :return: the co2g/kwh value
         """
-        return cast(float, self.co2g_kwh)
+        return self._require_co2g_kwh()
 
 
 class AWSLocation(CloudLocation):
