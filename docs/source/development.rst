@@ -35,18 +35,26 @@ Debug the previous run's failures, stopping at the first failure:
 
     uv run python -m pytest --lf -x --pdb --no-cov
 
-Build documentation
-===================
+Build the documentation
+=======================
 
-Build the site and start a local preview. Warnings fail the build, as in CI.
+From the repository root, install the development dependencies and build the
+Sphinx site:
 
 .. code-block:: bash
 
+    make init
     make build-documentation
+
+The build treats warnings and unresolved references as errors, as in CI.
+Preview the generated site locally:
+
+.. code-block:: bash
+
     uv run python -m http.server 8000 --bind 127.0.0.1 --directory docs/build/html
 
-Open ``http://127.0.0.1:8000``. Rebuild after edits and refresh the page.
-Press ``Ctrl+C`` to stop the preview.
+Open ``http://127.0.0.1:8000``. After editing files in ``docs/source``, rebuild
+the documentation and refresh the page. Press ``Ctrl+C`` to stop the preview.
 
 Use Docker
 ==========
