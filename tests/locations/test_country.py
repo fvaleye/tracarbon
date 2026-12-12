@@ -54,7 +54,6 @@ def test_carbon_intensity_cache_expires_across_event_loops(mocker, source):
     clock.return_value = 8200.0
     request.side_effect = RuntimeError("api failed")
     assert asyncio.run(country.get_latest_co2g_kwh()) == 200.0
-    assert country.carbon_intensity_metadata.fallback_used
     assert request.await_count == 3
     assert country.carbon_intensity_metadata == successful_metadata.model_copy(update={"fallback_used": True})
     clock.return_value = 8259.0
@@ -110,7 +109,6 @@ async def test_france_location_should_return_latest_known(mocker: MockerFixture)
         name="fr",
         co2signal_api_key=co2signal_api_key,
         co2g_kwh_source=CarbonIntensitySource.CO2SignalAPI,
-        co2g_kwh=co2_expected,
     )
 
     result = await country.get_latest_co2g_kwh()
@@ -270,27 +268,61 @@ async def test_carbon_intensity_metadata_marks_api_fallback(mocker):
     "response",
     [
         {"carbonIntensity": 999.0, "emissionFactorType": "invalid"},
+        {"carbonIntensity": 999.0, "emissionFactorType": "direct"},
+        {"carbonIntensity": 999.0, "zone": "DE"},
         {"carbonIntensity": "NaN"},
         {"carbonIntensity": "Infinity"},
         {"carbonIntensity": False},
     ],
-    ids=["invalid-metadata", "nan", "infinity", "boolean"],
+    ids=["invalid-metadata", "wrong-factor", "wrong-zone", "nan", "infinity", "boolean"],
 )
 async def test_invalid_refresh_keeps_the_last_reading(mocker: MockerFixture, response: dict[str, object]) -> None:
-    last_reading = 74.0
-    mocker.patch.object(Country, "request", return_value=response)
+    clock = mocker.patch("time.monotonic", return_value=1000.0)
+    last_reading = {"carbonIntensity": 74.0, "zone": "FR", "datetime": "2025-01-15T12:00:00.000Z"}
+    mocker.patch.object(Country, "request", side_effect=[last_reading, response])
     country = Country(
-        name="FR",
+        name="fr",
         co2signal_api_key="API_KEY",
         co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI,
-        co2g_kwh=last_reading,
     )
+    previous = await country.get_latest_co2g_kwh()
+    metadata = country.carbon_intensity_metadata
+    clock.return_value += 3600
 
     result = await country.get_latest_co2g_kwh()
 
-    assert result == last_reading
-    assert country.carbon_intensity_metadata.fallback_used
-    assert country.carbon_intensity_metadata.co2g_kwh == result
+    assert result == previous
+    assert country.carbon_intensity_metadata == metadata.model_copy(update={"fallback_used": True})
+
+
+async def test_restored_reading_cannot_be_reused_for_another_country(mocker: MockerFixture) -> None:
+    mocker.patch.object(Country, "request", side_effect=[{"carbonIntensity": 42}, RuntimeError("api failed")])
+    country = Country(name="FR", co2signal_api_key="API_KEY", co2g_kwh_source=CarbonIntensitySource.CO2SignalAPI)
+    await country.get_latest_co2g_kwh()
+    restored = Country.model_validate(country.model_dump())
+    restored.name = "DE"
+
+    with pytest.raises(RuntimeError, match="api failed"):
+        await restored.get_latest_co2g_kwh()
+
+
+def test_nonfinite_carbon_intensity_cannot_seed_a_fallback() -> None:
+    with pytest.raises(ValueError):
+        Country(name="FR", co2g_kwh=float("nan"))
+
+
+async def test_failed_refresh_does_not_log_the_response_body(
+    mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    marker = "private-response-data"
+    mocker.patch.object(Country, "request", return_value={"requestId": marker, "data": {}})
+    country = Country(
+        name="fr", co2signal_api_key="API_KEY", co2g_kwh_source=CarbonIntensitySource.CO2SignalAPI, co2g_kwh=74.0
+    )
+
+    await country.get_latest_co2g_kwh()
+
+    assert marker not in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -325,7 +357,7 @@ async def test_carbon_intensity_api_failure_without_fallback_raises(mocker):
 
 async def test_electricity_maps_api_v4_data_center(mocker):
     co2_expected = 35.0
-    request = mocker.patch.object(Country, "request", return_value={"carbonIntensity": co2_expected})
+    request = mocker.patch.object(Country, "request", return_value={"carbonIntensity": co2_expected, "zone": "IE"})
 
     country = Country(
         name="AWS(eu-west-1)",
@@ -340,6 +372,7 @@ async def test_electricity_maps_api_v4_data_center(mocker):
     result = await country.get_latest_co2g_kwh()
 
     assert result == co2_expected
+    assert country.carbon_intensity_metadata.zone == "IE"
     assert parse_qs(urlparse(request.call_args.kwargs["url"]).query) == {
         "dataCenterProvider": ["aws"],
         "dataCenterRegion": ["eu-west-1"],
