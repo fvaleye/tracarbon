@@ -6,7 +6,9 @@ import signal
 import subprocess
 import time
 from collections import namedtuple
+from collections.abc import Callable
 from operator import attrgetter
+from pathlib import Path
 
 import psutil
 import pytest
@@ -54,9 +56,10 @@ def without_the_energy_counters(mocker):
 
 
 @pytest.mark.darwin
-def test_get_platform_should_return_the_platform_energy_consumption_mac():
+def test_get_platform_should_return_the_platform_energy_consumption_mac() -> None:
     energy_consumption = EnergyConsumption.from_platform()
 
+    assert isinstance(energy_consumption, MacEnergyConsumption)
     assert (
         energy_consumption.shell_command
         == """ioreg -rw0 -a -c AppleSmartBattery | plutil -extract '0.BatteryData.SystemPower' raw -"""
@@ -64,7 +67,7 @@ def test_get_platform_should_return_the_platform_energy_consumption_mac():
     assert energy_consumption.init is False
 
 
-async def test_mac_energy_consumption_with_powermetrics(mocker):
+async def test_mac_energy_consumption_with_powermetrics(mocker: MockerFixture) -> None:
     mocker.patch.object(
         AppleSiliconPowerMetrics,
         "get_power_breakdown",
@@ -76,10 +79,10 @@ async def test_mac_energy_consumption_with_powermetrics(mocker):
 
     assert energy_usage.cpu_energy_usage == 5.2
     assert energy_usage.gpu_energy_usage == 1.8
-    assert abs(energy_usage.host_energy_usage - 7.3) < 0.01
+    assert energy_usage.host_energy_usage == pytest.approx(7.3, abs=0.01)
 
 
-async def test_mac_energy_consumption_powermetrics_no_ane(mocker):
+async def test_mac_energy_consumption_powermetrics_no_ane(mocker: MockerFixture) -> None:
     mocker.patch.object(
         AppleSiliconPowerMetrics,
         "get_power_breakdown",
@@ -91,7 +94,7 @@ async def test_mac_energy_consumption_powermetrics_no_ane(mocker):
 
     assert energy_usage.cpu_energy_usage == 4.0
     assert energy_usage.gpu_energy_usage == 2.0
-    assert abs(energy_usage.host_energy_usage - 6.0) < 0.01
+    assert energy_usage.host_energy_usage == pytest.approx(6.0, abs=0.01)
 
 
 @pytest.mark.parametrize(
@@ -556,7 +559,7 @@ def test_azure_from_metadata(mocker):
     assert azure.region_name == "eastus"
 
 
-async def test_azure_sensor_should_return_energy_consumption(mocker):
+async def test_azure_sensor_should_return_energy_consumption(mocker: MockerFixture) -> None:
     azure_sensor = AzureEnergyConsumption(instance_type="D2 v3")
 
     assert azure_sensor.vcpus == 2.0
@@ -565,14 +568,12 @@ async def test_azure_sensor_should_return_energy_consumption(mocker):
     assert azure_sensor.max_watts > azure_sensor.min_watts
 
     mocker.patch.object(HardwareInfo, "get_cpu_usage_since", return_value=(50, None))
-    from tracarbon.hardwares.gpu import GPUInfo
-
     mocker.patch.object(GPUInfo, "get_gpu_power_usage_or_none", return_value=None)
 
     energy_usage = await azure_sensor.get_energy_usage()
 
     expected_power = azure_sensor.min_watts + (azure_sensor.max_watts - azure_sensor.min_watts) * 0.5
-    assert abs(energy_usage.host_energy_usage - expected_power) < 0.01
+    assert energy_usage.host_energy_usage == pytest.approx(expected_power, abs=0.01)
 
 
 @pytest.mark.parametrize(
@@ -610,8 +611,11 @@ def test_azure_metadata_names_find_the_instance_and_the_region(mocker, vm_size, 
     ids=["gcp", "aws"],
 )
 async def test_cloud_sensors_each_measure_the_cpu_load_since_their_own_previous_reading(
-    mocker, new_sensor, idle_watts, full_load_watts
-):
+    mocker: MockerFixture,
+    new_sensor: Callable[[], EnergyConsumption],
+    idle_watts: Callable[[EnergyConsumption], float],
+    full_load_watts: Callable[[EnergyConsumption], float],
+) -> None:
     CPUTimes = namedtuple("CPUTimes", "user nice system idle")
     cpu_times = mocker.patch.object(
         psutil, "cpu_times", return_value=CPUTimes(user=0.0, nice=0.0, system=0.0, idle=100.0)
@@ -621,7 +625,7 @@ async def test_cloud_sensors_each_measure_the_cpu_load_since_their_own_previous_
 
     first_readings = [await sensor.get_energy_usage() for sensor in (energy_sensor, carbon_sensor)]
     cpu_times.return_value = CPUTimes(user=100.0, nice=0.0, system=0.0, idle=100.0)
-    next_readings = [
+    next_readings: list[EnergyUsage] = [
         await asyncio.to_thread(asyncio.run, sensor.get_energy_usage()) for sensor in (energy_sensor, carbon_sensor)
     ]
 
@@ -668,7 +672,9 @@ async def test_mac_energy_consumption_reports_unknown_power_when_ioreg_reports_n
     [(False, False), (True, False), (True, True)],
     ids=["timeout", "cancellation", "creation-cancellation"],
 )
-async def test_stopping_ioreg_stops_pipeline_children(mocker, monkeypatch, tmp_path, cancel_reading, during_creation):
+async def test_stopping_ioreg_stops_pipeline_children(
+    mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cancel_reading: bool, during_creation: bool
+) -> None:
     launched_commands = mocker.spy(asyncio, "create_subprocess_shell")
     mocker.patch.object(
         AppleSiliconPowerMetrics,
@@ -712,15 +718,12 @@ async def test_stopping_ioreg_stops_pipeline_children(mocker, monkeypatch, tmp_p
         assert launched_commands.call_count == 1
         for pid_file in pid_files:
             probe_pid = int(pid_file.read_text())
-            for _ in range(100):
-                try:
-                    if psutil.Process(probe_pid).status() == psutil.STATUS_ZOMBIE:
-                        break
-                except psutil.NoSuchProcess:
-                    break
-                await asyncio.sleep(0.01)
-            else:
-                pytest.fail(f"Pipeline child {probe_pid} survived stopping the reading")
+            with contextlib.suppress(psutil.NoSuchProcess):
+                child = psutil.Process(probe_pid)
+                deadline = time.monotonic() + 1
+                while child.status() != psutil.STATUS_ZOMBIE:
+                    assert time.monotonic() < deadline, f"Pipeline child {probe_pid} survived stopping the reading"
+                    await asyncio.sleep(0.01)
     finally:
         creation_can_finish.set()
         reading.cancel()
