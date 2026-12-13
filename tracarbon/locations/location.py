@@ -3,7 +3,6 @@ from abc import abstractmethod
 from enum import Enum
 
 import orjson
-from loguru import logger
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
@@ -99,34 +98,18 @@ class Location(ABC, BaseModel):
 
     @classmethod
     async def request(cls, url: str, headers: dict[str, str] | None = None) -> dict[str, object]:
-        """
-        Launch an async request.
-
-        :param url: url to request
-        :param headers: headers to add to the request
-        :return: the response
-        """
+        """Fetch a JSON object and propagate HTTP errors to the caller."""
         import aiohttp
 
         headers = {name: _HiddenInRepr(value) for name, value in (headers or {}).items()}
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_IN_SECONDS)) as session:
             async with session.get(url, headers=headers) as response:
-                try:
-                    logger.info(f"Sending request to the url: {url}.")
-                    response.raise_for_status()
-                    data = orjson.loads(await response.text())
-                    if not isinstance(data, dict):
-                        raise ValueError("Expected a JSON object in the carbon intensity response.")
-                    return data
-                except Exception as exception:
-                    logger.exception(f"Failed to request this url: {url}")
-                    raise exception
+                response.raise_for_status()
+                data = orjson.loads(await response.text())
+                if not isinstance(data, dict):
+                    raise ValueError("Expected a JSON object in the carbon intensity response.")
+                return data
 
     @abstractmethod
     async def get_latest_co2g_kwh(self) -> float:
-        """
-        Get the latest co2g_kwh for France.
-
-        :return: the latest co2g_kwh
-        """
-        pass
+        """Return the location's carbon intensity in gCO2/kWh."""

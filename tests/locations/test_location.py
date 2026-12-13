@@ -41,6 +41,29 @@ async def test_request_rejects_a_json_array_instead_of_a_reading() -> None:
             await Location.request(str(server.make_url("/")))
 
 
+@pytest.mark.parametrize("status", [200, 500], ids=["invalid-reading", "http-error"])
+async def test_fallback_keeps_request_and_response_details_out_of_logs(
+    status: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def fail(request: web.BaseRequest) -> web.Response:
+        return web.json_response({"requestId": "PRIVATE_RESPONSE", "data": {}}, status=status)
+
+    async with RawTestServer(fail) as server:
+        country = Country(
+            name="fr",
+            co2signal_url=str(server.make_url("/?project=PRIVATE_QUERY&zone=")),
+            co2signal_api_key="PRIVATE_KEY",
+            co2g_kwh_source=CarbonIntensitySource.CO2SignalAPI,
+            co2g_kwh=74.0,
+        )
+
+        result = await country.get_latest_co2g_kwh()
+
+    assert result == 74.0
+    assert country.carbon_intensity_metadata.fallback_used
+    assert "PRIVATE_" not in caplog.text
+
+
 async def test_http_error_preserves_status_and_hides_api_key():
     received_tokens = []
 

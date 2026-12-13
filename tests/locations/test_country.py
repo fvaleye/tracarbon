@@ -311,20 +311,6 @@ def test_nonfinite_carbon_intensity_cannot_seed_a_fallback() -> None:
         Country(name="FR", co2g_kwh=float("nan"))
 
 
-async def test_failed_refresh_does_not_log_the_response_body(
-    mocker: MockerFixture, caplog: pytest.LogCaptureFixture
-) -> None:
-    marker = "private-response-data"
-    mocker.patch.object(Country, "request", return_value={"requestId": marker, "data": {}})
-    country = Country(
-        name="fr", co2signal_api_key="API_KEY", co2g_kwh_source=CarbonIntensitySource.CO2SignalAPI, co2g_kwh=74.0
-    )
-
-    await country.get_latest_co2g_kwh()
-
-    assert marker not in caplog.text
-
-
 @pytest.mark.parametrize(
     "response",
     [{"carbonIntensity": 999.0, "emissionFactorType": "invalid"}, {"data": None}],
