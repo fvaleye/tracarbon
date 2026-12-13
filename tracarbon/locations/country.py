@@ -193,22 +193,13 @@ class Country(Location):
             )
         return cls.from_file(country_code_alpha_iso_2=country_code_alpha_iso_2)
 
-    async def get_latest_co2g_kwh(self) -> float:
-        """
-        Get the latest CO2g_kwh for the Location from Electricity Maps API or CO2 Signal API.
+    def model_post_init(self, context: Any, /) -> None:
+        if self.co2g_kwh is not None and self.co2g_kwh_source != CarbonIntensitySource.FILE:
+            self._carbon_intensity_cache_key = self._carbon_intensity_request()
 
-        :return: the latest CO2g_kwh
-        """
-        if self.co2g_kwh_source == CarbonIntensitySource.FILE:
-            if self.co2g_kwh is None:
-                raise CountryIsMissing(f"No carbon intensity is available for {self.name}.")
-            self.carbon_intensity_metadata = self.carbon_intensity_metadata.model_copy(
-                update={"co2g_kwh": self.co2g_kwh, "zone": self.name}
-            )
-            return self.co2g_kwh
-
+    def _carbon_intensity_request(self) -> tuple[str, str] | None:
         if not self.co2signal_api_key:
-            raise CO2SignalAPIKeyIsMissing()
+            return None
 
         if self.co2g_kwh_source == CarbonIntensitySource.ElectricityMapsAPI:
             query = {
@@ -223,7 +214,25 @@ class Country(Location):
         else:
             url = f"{self.co2signal_url}{self.name}"
 
-        cache_key = (url, self.co2signal_api_key)
+        return url, self.co2signal_api_key
+
+    async def get_latest_co2g_kwh(self) -> float:
+        """
+        Get the latest CO2g_kwh for the Location from Electricity Maps API or CO2 Signal API.
+
+        :return: the latest CO2g_kwh
+        """
+        if self.co2g_kwh_source == CarbonIntensitySource.FILE:
+            if self.co2g_kwh is None:
+                raise CountryIsMissing(f"No carbon intensity is available for {self.name}.")
+            self.carbon_intensity_metadata = self.carbon_intensity_metadata.model_copy(
+                update={"co2g_kwh": self.co2g_kwh, "zone": self.name}
+            )
+            return self.co2g_kwh
+
+        cache_key = self._carbon_intensity_request()
+        if cache_key is None:
+            raise CO2SignalAPIKeyIsMissing()
         if (
             self._carbon_intensity_cache_key == cache_key
             and self.co2g_kwh is not None
@@ -231,12 +240,13 @@ class Country(Location):
         ):
             return self.co2g_kwh
 
+        url, api_key = cache_key
         logger.info(f"Request the latest carbon intensity in Co2g/kwh for your country {self.name}.")
         response = {}
         try:
             response = await self.request(
                 url=url,
-                headers={"auth-token": self.co2signal_api_key},
+                headers={"auth-token": api_key},
             )
             logger.debug(f"Response from the {url}: {response}.")
             co2g_kwh = float(response.get("data", response)["carbonIntensity"])
@@ -246,12 +256,11 @@ class Country(Location):
             self._carbon_intensity_expires_at = time.monotonic() + 3600
             logger.info(f"The latest carbon intensity of your country {self.name} is: {self.co2g_kwh} CO2g/kwh.")
         except Exception:
-            if self.co2g_kwh is None or self._carbon_intensity_cache_key not in (None, cache_key):
+            if self.co2g_kwh is None or self._carbon_intensity_cache_key != cache_key:
                 raise
             if self.carbon_intensity_metadata.co2g_kwh is None:
                 self._update_carbon_intensity_metadata(self.co2g_kwh)
             self.carbon_intensity_metadata = self.carbon_intensity_metadata.model_copy(update={"fallback_used": True})
-            self._carbon_intensity_cache_key = cache_key
             self._carbon_intensity_expires_at = time.monotonic() + 60
             logger.error(
                 f"Failed to get the latest carbon intensity of your country {self.name} {response if response else ''}."

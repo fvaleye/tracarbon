@@ -265,6 +265,21 @@ async def test_carbon_intensity_metadata_marks_api_fallback(mocker):
     )
 
 
+async def test_initial_carbon_intensity_cannot_follow_a_country_change_before_the_first_request(mocker):
+    mocker.patch.object(Country, "request", side_effect=TimeoutError)
+    country = Country(
+        name="FR",
+        co2signal_api_key="API_KEY",
+        co2signal_url="https://api.electricitymaps.com/v4/carbon-intensity/latest",
+        co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI,
+        co2g_kwh=74.0,
+    )
+    country.name = "DE"
+
+    with pytest.raises(TimeoutError):
+        await country.get_latest_co2g_kwh()
+
+
 async def test_carbon_intensity_api_failure_without_fallback_raises(mocker):
     mocker.patch.object(Country, "request", side_effect=RuntimeError("api failed"))
     country = Country(
