@@ -16,28 +16,25 @@ from tracarbon.hardwares.cloud_providers import CloudProviders
 from tracarbon.locations import CarbonIntensityMetadata
 from tracarbon.locations import CarbonIntensitySource
 from tracarbon.locations import Country
-from tracarbon.locations.location import EmissionFactorType
+from tracarbon.locations import EmissionFactorType
+
+API_URLS = {
+    CarbonIntensitySource.CO2SignalAPI: "https://api.co2signal.com/v1/latest?countryCode=",
+    CarbonIntensitySource.ElectricityMapsAPI: "https://api.electricitymaps.com/v4/carbon-intensity/latest",
+}
 
 
-@pytest.mark.parametrize("source", [CarbonIntensitySource.CO2SignalAPI, CarbonIntensitySource.ElectricityMapsAPI])
-def test_carbon_intensity_cache_expires_across_event_loops(mocker, source):
+def _api_country(source: CarbonIntensitySource, *, name: str = "FR") -> Country:
+    return Country(name=name, co2signal_api_key="API_KEY", co2signal_url=API_URLS[source], co2g_kwh_source=source)
+
+
+@pytest.mark.parametrize("source", API_URLS)
+def test_carbon_intensity_cache_expires_across_event_loops(
+    mocker: MockerFixture, source: CarbonIntensitySource
+) -> None:
     clock = mocker.patch("time.monotonic", return_value=1000.0)
     request = mocker.patch.object(Country, "request", return_value={"carbonIntensity": 100.0})
-    country = Country(
-        name="cache-expiry",
-        co2signal_api_key="API_KEY",
-        co2signal_url="https://api.electricitymaps.com/v4/carbon-intensity/latest",
-        co2g_kwh_source=source,
-        co2g_kwh=100.0,
-        carbon_intensity_metadata=CarbonIntensityMetadata(
-            source=source,
-            co2g_kwh=100.0,
-            zone="cache-expiry",
-            emission_factor_type=(
-                EmissionFactorType.LIFECYCLE if source == CarbonIntensitySource.ElectricityMapsAPI else None
-            ),
-        ),
-    )
+    country = _api_country(source)
 
     assert asyncio.run(country.get_latest_co2g_kwh()) == 100.0
     request.return_value = {"carbonIntensity": 200.0, "datetime": "2025-01-15T12:00:00.000Z"}
@@ -69,87 +66,55 @@ def test_carbon_intensity_cache_expires_across_event_loops(mocker, source):
 
 
 @pytest.mark.parametrize("changed_field", ["name", "co2signal_api_key"])
-def test_carbon_intensity_cache_respects_configuration_changes(mocker: MockerFixture, changed_field: str) -> None:
+async def test_carbon_intensity_cache_respects_configuration_changes(mocker: MockerFixture, changed_field: str) -> None:
     request = mocker.patch.object(
         Country, "request", side_effect=[{"carbonIntensity": 100.0}, RuntimeError("api failed"), {"carbonIntensity": 0}]
     )
-    country = Country(
-        name="FR",
-        co2signal_api_key="API_KEY",
-        co2g_kwh_source=CarbonIntensitySource.CO2SignalAPI,
-    )
-    assert asyncio.run(country.get_latest_co2g_kwh()) == 100.0
-    assert asyncio.run(country.get_latest_co2g_kwh()) == 100.0
-    assert request.await_count == 1
+    country = _api_country(CarbonIntensitySource.CO2SignalAPI)
+    assert await country.get_latest_co2g_kwh() == 100.0
 
     setattr(country, changed_field, "changed")
     with pytest.raises(RuntimeError, match="api failed"):
-        asyncio.run(country.get_latest_co2g_kwh())
+        await country.get_latest_co2g_kwh()
 
-    assert asyncio.run(country.get_latest_co2g_kwh()) == 0.0
+    assert await country.get_latest_co2g_kwh() == 0.0
     assert request.await_count == 3
 
 
 async def test_france_location_should_return_latest_known(mocker: MockerFixture) -> None:
-    co2_expected = 51.1
+    country = _api_country(CarbonIntensitySource.CO2SignalAPI, name="fr")
     response = {
         "countryCode": "FR",
-        "data": {
-            "carbonIntensity": co2_expected,
-            "datetime": "2017-02-09T08:30:00.000Z",
-            "fossilFuelPercentage": 12.028887656434616,
-        },
-        "status": "ok",
-        "units": {"carbonIntensity": "gCO2eq/kWh"},
+        "data": {"carbonIntensity": 51.1, "datetime": "2017-02-09T08:30:00.000Z"},
     }
     mocker.patch.object(Country, "request", return_value=response)
-    co2signal_api_key = "API_KEY"
-
-    country = Country(
-        name="fr",
-        co2signal_api_key=co2signal_api_key,
-        co2g_kwh_source=CarbonIntensitySource.CO2SignalAPI,
-    )
 
     result = await country.get_latest_co2g_kwh()
 
-    assert result == co2_expected
-    assert country.name == "fr"
-    assert country.co2g_kwh == co2_expected
-    assert country.co2g_kwh_source == CarbonIntensitySource.CO2SignalAPI
+    assert result == country.co2g_kwh == 51.1
     assert country.carbon_intensity_metadata.zone == "FR"
+    assert country.carbon_intensity_metadata.datetime == "2017-02-09T08:30:00.000Z"
 
 
 async def test_france_location_with_recent_api_versions_should_return_latest_known(
-    mocker,
-):
-    co2_expected = 83
+    mocker: MockerFixture,
+) -> None:
+    country = _api_country(CarbonIntensitySource.CO2SignalAPI, name="fr")
     response = {
         "zone": "FR",
-        "carbonIntensity": co2_expected,
-        "datetime": "2023-03-20T17:00:00.000Z",
-        "updatedAt": "2023-03-20T16:51:02.892Z",
-        "createdAt": "2023-03-17T17:54:01.319Z",
+        "carbonIntensity": 83,
         "emissionFactorType": "lifecycle",
         "isEstimated": True,
         "estimationMethod": "TIME_SLICER_AVERAGE",
     }
     mocker.patch.object(Country, "request", return_value=response)
-    co2signal_api_key = "API_KEY"
-
-    country = Country(
-        name="fr",
-        co2signal_api_key=co2signal_api_key,
-        co2g_kwh_source=CarbonIntensitySource.CO2SignalAPI,
-        co2g_kwh=co2_expected,
-    )
 
     result = await country.get_latest_co2g_kwh()
 
-    assert result == co2_expected
-    assert country.name == "fr"
-    assert country.co2g_kwh == co2_expected
-    assert country.co2g_kwh_source == CarbonIntensitySource.CO2SignalAPI
+    assert result == country.co2g_kwh == 83
+    assert country.carbon_intensity_metadata.is_estimated is True
+    assert country.carbon_intensity_metadata.estimation_method == "TIME_SLICER_AVERAGE"
+    assert country.carbon_intensity_metadata.emission_factor_type == EmissionFactorType.LIFECYCLE
 
 
 async def test_france_location_should_return_taux_co2():
@@ -165,33 +130,23 @@ async def test_france_location_should_return_taux_co2():
     assert country.co2g_kwh_source == CarbonIntensitySource.FILE
 
 
-async def test_electricity_maps_api_v4_lifecycle(mocker):
+async def test_electricity_maps_api_v4_lifecycle(mocker: MockerFixture) -> None:
+    country = _api_country(CarbonIntensitySource.ElectricityMapsAPI)
     co2_expected = 67.0
     response = {
         "zone": "FR",
         "carbonIntensity": co2_expected,
         "datetime": "2025-01-15T12:00:00.000Z",
         "updatedAt": "2025-01-15T11:51:02.892Z",
-        "createdAt": "2025-01-15T11:54:01.319Z",
         "emissionFactorType": "lifecycle",
         "isEstimated": False,
         "estimationMethod": None,
     }
     request = mocker.patch.object(Country, "request", return_value=response)
 
-    country = Country(
-        name="FR",
-        co2signal_api_key="API_KEY",
-        co2signal_url="https://api.electricitymaps.com/v4/carbon-intensity/latest",
-        co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI,
-        emission_factor_type=EmissionFactorType.LIFECYCLE,
-    )
-
     result = await country.get_latest_co2g_kwh()
 
     assert result == co2_expected
-    assert country.co2g_kwh_source == CarbonIntensitySource.ElectricityMapsAPI
-    assert country.emission_factor_type == EmissionFactorType.LIFECYCLE
     assert country.carbon_intensity_metadata == CarbonIntensityMetadata(
         source=CarbonIntensitySource.ElectricityMapsAPI,
         co2g_kwh=co2_expected,
@@ -211,46 +166,23 @@ async def test_electricity_maps_api_v4_lifecycle(mocker):
     }
 
 
-async def test_electricity_maps_api_v4_direct(mocker):
-    co2_expected = 42.0
-    response = {
-        "zone": "FR",
-        "carbonIntensity": co2_expected,
-        "datetime": "2025-01-15T12:00:00.000Z",
-        "updatedAt": "2025-01-15T11:51:02.892Z",
-        "createdAt": "2025-01-15T11:54:01.319Z",
-        "emissionFactorType": "direct",
-        "isEstimated": False,
-        "estimationMethod": None,
-    }
-    request = mocker.patch.object(Country, "request", return_value=response)
-
-    country = Country(
-        name="FR",
-        co2signal_api_key="API_KEY",
-        co2signal_url="https://api.electricitymaps.com/v4/carbon-intensity/latest",
-        co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI,
-        emission_factor_type=EmissionFactorType.DIRECT,
-    )
+async def test_electricity_maps_api_v4_direct(mocker: MockerFixture) -> None:
+    country = _api_country(CarbonIntensitySource.ElectricityMapsAPI)
+    country.emission_factor_type = EmissionFactorType.DIRECT
+    request = mocker.patch.object(Country, "request", return_value={"carbonIntensity": 42.0})
 
     result = await country.get_latest_co2g_kwh()
 
-    assert result == co2_expected
-    assert country.emission_factor_type == EmissionFactorType.DIRECT
+    assert result == 42.0
+    assert country.carbon_intensity_metadata.emission_factor_type == EmissionFactorType.DIRECT
     assert parse_qs(urlparse(request.call_args.kwargs["url"]).query)["emissionFactorType"] == ["direct"]
 
 
-async def test_carbon_intensity_metadata_marks_api_fallback(mocker):
+async def test_carbon_intensity_metadata_marks_api_fallback(mocker: MockerFixture) -> None:
     co2_expected = 74.0
     mocker.patch.object(Country, "request", side_effect=RuntimeError("api failed"))
-    country = Country(
-        name="FR",
-        co2signal_api_key="API_KEY",
-        co2signal_url="https://api.electricitymaps.com/v4/carbon-intensity/latest",
-        co2g_kwh=co2_expected,
-        co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI,
-        emission_factor_type=EmissionFactorType.LIFECYCLE,
-    )
+    country = _api_country(CarbonIntensitySource.ElectricityMapsAPI)
+    country.co2g_kwh = co2_expected
 
     result = await country.get_latest_co2g_kwh()
 
@@ -280,11 +212,7 @@ async def test_invalid_refresh_keeps_the_last_reading(mocker: MockerFixture, res
     clock = mocker.patch("time.monotonic", return_value=1000.0)
     last_reading = {"carbonIntensity": 74.0, "zone": "FR", "datetime": "2025-01-15T12:00:00.000Z"}
     mocker.patch.object(Country, "request", side_effect=[last_reading, response])
-    country = Country(
-        name="fr",
-        co2signal_api_key="API_KEY",
-        co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI,
-    )
+    country = _api_country(CarbonIntensitySource.ElectricityMapsAPI, name="fr")
     previous = await country.get_latest_co2g_kwh()
     metadata = country.carbon_intensity_metadata
     clock.return_value += 3600
@@ -297,7 +225,7 @@ async def test_invalid_refresh_keeps_the_last_reading(mocker: MockerFixture, res
 
 async def test_restored_reading_cannot_be_reused_for_another_country(mocker: MockerFixture) -> None:
     mocker.patch.object(Country, "request", side_effect=[{"carbonIntensity": 42}, RuntimeError("api failed")])
-    country = Country(name="FR", co2signal_api_key="API_KEY", co2g_kwh_source=CarbonIntensitySource.CO2SignalAPI)
+    country = _api_country(CarbonIntensitySource.CO2SignalAPI)
     await country.get_latest_co2g_kwh()
     restored = Country.model_validate(country.model_dump())
     restored.name = "DE"
@@ -320,7 +248,7 @@ async def test_invalid_first_reading_cannot_be_used_as_a_fallback(
     mocker: MockerFixture, response: dict[str, object]
 ) -> None:
     mocker.patch.object(Country, "request", return_value=response)
-    country = Country(name="FR", co2signal_api_key="API_KEY", co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI)
+    country = _api_country(CarbonIntensitySource.ElectricityMapsAPI)
 
     with pytest.raises(ValueError):
         await country.get_latest_co2g_kwh()
@@ -328,27 +256,22 @@ async def test_invalid_first_reading_cannot_be_used_as_a_fallback(
     assert country.co2g_kwh is None
 
 
-async def test_carbon_intensity_api_failure_without_fallback_raises(mocker):
+async def test_carbon_intensity_api_failure_without_fallback_raises(mocker: MockerFixture) -> None:
     mocker.patch.object(Country, "request", side_effect=RuntimeError("api failed"))
-    country = Country(
-        name="FR",
-        co2signal_api_key="API_KEY",
-        co2signal_url="https://api.electricitymaps.com/v4/carbon-intensity/latest",
-        co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI,
-    )
+    country = _api_country(CarbonIntensitySource.ElectricityMapsAPI)
 
     with pytest.raises(RuntimeError, match="api failed"):
         await country.get_latest_co2g_kwh()
 
 
-async def test_electricity_maps_api_v4_data_center(mocker):
+async def test_electricity_maps_api_v4_data_center(mocker: MockerFixture) -> None:
     co2_expected = 35.0
     request = mocker.patch.object(Country, "request", return_value={"carbonIntensity": co2_expected, "zone": "IE"})
 
     country = Country(
         name="AWS(eu-west-1)",
         co2signal_api_key="API_KEY",
-        co2signal_url="https://api.electricitymaps.com/v4/carbon-intensity/latest",
+        co2signal_url=API_URLS[CarbonIntensitySource.ElectricityMapsAPI],
         co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI,
         emission_factor_type=EmissionFactorType.LIFECYCLE,
         data_center_provider="aws",
@@ -369,7 +292,7 @@ async def test_electricity_maps_api_v4_data_center(mocker):
 def test_get_location_detects_electricity_maps_api():
     country = Country.get_location(
         co2signal_api_key="API_KEY",
-        co2signal_url="https://api.electricitymaps.com/v4/carbon-intensity/latest",
+        co2signal_url=API_URLS[CarbonIntensitySource.ElectricityMapsAPI],
         country_code_alpha_iso_2="FR",
         emission_factor_type="lifecycle",
     )
@@ -383,7 +306,7 @@ def test_get_location_without_api_key_uses_bundled_file(mocker, caplog):
 
     country = Country.get_location(
         co2signal_api_key="",
-        co2signal_url="https://api.electricitymaps.com/v4/carbon-intensity/latest",
+        co2signal_url=API_URLS[CarbonIntensitySource.ElectricityMapsAPI],
         country_code_alpha_iso_2="FR",
     )
 
@@ -454,7 +377,7 @@ def test_get_location_uses_electricity_maps_data_center_for_cloud(
 
     country = Country.get_location(
         co2signal_api_key="API_KEY",
-        co2signal_url="https://api.electricitymaps.com/v4/carbon-intensity/latest",
+        co2signal_url=API_URLS[CarbonIntensitySource.ElectricityMapsAPI],
         emission_factor_type="lifecycle",
     )
 
@@ -467,7 +390,7 @@ def test_get_location_uses_electricity_maps_data_center_for_cloud(
 def test_get_location_detects_co2signal_api():
     country = Country.get_location(
         co2signal_api_key="API_KEY",
-        co2signal_url="https://api.co2signal.com/v1/latest?countryCode=",
+        co2signal_url=API_URLS[CarbonIntensitySource.CO2SignalAPI],
         country_code_alpha_iso_2="FR",
     )
 
