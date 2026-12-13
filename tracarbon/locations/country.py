@@ -35,6 +35,44 @@ __all__ = [
 ]
 
 
+def _parse_carbon_intensity(
+    response: dict[str, object],
+    *,
+    source: CarbonIntensitySource,
+    requested_zone: str | None,
+    requested_factor: EmissionFactorType | None,
+) -> CarbonIntensityMetadata:
+    payload = response.get("data", response)
+    if not isinstance(payload, dict):
+        raise ValueError("Expected an object containing carbonIntensity.")
+    value = payload["carbonIntensity"]
+    if isinstance(value, bool) or value is None:
+        raise ValueError("carbonIntensity must be a finite number.")
+
+    zone = payload.get("zone")
+    metadata = CarbonIntensityMetadata.model_validate(
+        {
+            "source": source,
+            "co2g_kwh": value,
+            "zone": zone if zone is not None else response.get("countryCode"),
+            "datetime": payload.get("datetime"),
+            "updated_at": payload.get("updatedAt"),
+            "emission_factor_type": payload.get("emissionFactorType"),
+            "is_estimated": payload.get("isEstimated"),
+            "estimation_method": payload.get("estimationMethod"),
+        }
+    )
+    if (
+        requested_zone is not None
+        and metadata.zone is not None
+        and metadata.zone.casefold() != requested_zone.casefold()
+    ):
+        raise ValueError(f"Expected zone {requested_zone}, received {metadata.zone}.")
+    if requested_factor is not None and metadata.emission_factor_type not in (None, requested_factor):
+        raise ValueError("Unexpected emission factor type in carbon intensity response.")
+    return metadata
+
+
 class Country(Location):
     """
     Country definition.
@@ -197,11 +235,7 @@ class Country(Location):
         return cls.from_file(country_code_alpha_iso_2=country_code_alpha_iso_2)
 
     async def get_latest_co2g_kwh(self) -> float:
-        """
-        Get the latest CO2g_kwh for the Location from Electricity Maps API or CO2 Signal API.
-
-        :return: the latest CO2g_kwh
-        """
+        """Return gCO2/kWh, reusing the last valid reading if a refresh fails."""
         if self.co2g_kwh_source == CarbonIntensitySource.FILE:
             co2g_kwh = self._require_co2g_kwh()
             self.carbon_intensity_metadata = self.carbon_intensity_metadata.model_copy(
@@ -213,21 +247,21 @@ class Country(Location):
             raise CO2SignalAPIKeyIsMissing()
 
         source = self.co2g_kwh_source
-        zone = self.name
-        by_region = False
+        location_name = self.name
         if source == CarbonIntensitySource.ElectricityMapsAPI:
-            factor_type = self.emission_factor_type
-            query = {"emissionFactorType": factor_type.value}
+            requested_factor = self.emission_factor_type
+            query = {"emissionFactorType": requested_factor.value}
             if self.data_center_provider and self.data_center_region:
-                by_region = True
                 query["dataCenterProvider"] = self.data_center_provider
                 query["dataCenterRegion"] = self.data_center_region
             else:
-                query["zone"] = zone
+                query["zone"] = location_name
+            requested_zone = query.get("zone")
             url = f"{self.co2signal_url}?{urlencode(query)}"
         else:
-            factor_type = None
-            url = f"{self.co2signal_url}{zone}"
+            requested_factor = None
+            requested_zone = location_name
+            url = f"{self.co2signal_url}{location_name}"
 
         api_key = _HiddenInRepr(self.co2signal_api_key)
         cache_key = (url, api_key)
@@ -240,19 +274,21 @@ class Country(Location):
 
         try:
             response = await self.request(url=url, headers={"auth-token": api_key})
-            metadata = CarbonIntensityMetadata.from_api_response(
-                response, source=source, zone=zone, emission_factor_type=factor_type, by_region=by_region
+            metadata = _parse_carbon_intensity(
+                response, source=source, requested_zone=requested_zone, requested_factor=requested_factor
             )
         except Exception as error:
             metadata = self._fallback_metadata(cache_key)
             if metadata is None:
                 raise
             logger.error(
-                f"Failed to refresh carbon intensity for {zone} ({type(error).__name__}). "
+                f"Failed to refresh carbon intensity for {location_name} ({type(error).__name__}). "
                 f"Using the last reading of {metadata.co2g_kwh} gCO2/kWh."
             )
         else:
-            logger.info(f"Carbon intensity for {zone} is {metadata.co2g_kwh} gCO2/kWh.")
+            metadata.zone = metadata.zone or location_name
+            metadata.emission_factor_type = metadata.emission_factor_type or requested_factor
+            logger.info(f"Carbon intensity for {location_name} is {metadata.co2g_kwh} gCO2/kWh.")
 
         self.carbon_intensity_metadata = metadata
         self.co2g_kwh = metadata.co2g_kwh

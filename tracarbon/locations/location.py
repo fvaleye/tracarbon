@@ -45,41 +45,6 @@ class CarbonIntensityMetadata(BaseModel):
     estimation_method: str | None = None
     fallback_used: bool = False
 
-    @classmethod
-    def from_api_response(
-        cls,
-        response: dict[str, object],
-        *,
-        source: CarbonIntensitySource,
-        zone: str,
-        emission_factor_type: EmissionFactorType | None,
-        by_region: bool,
-    ) -> "CarbonIntensityMetadata":
-        """Read a flat Electricity Maps response or a nested CO2 Signal response."""
-        payload = response.get("data", response)
-        if not isinstance(payload, dict):
-            raise ValueError("Expected an object containing carbonIntensity.")
-        value = payload["carbonIntensity"]
-        if isinstance(value, bool) or value is None:
-            raise ValueError("carbonIntensity must be a finite number.")
-        metadata = cls.model_validate(
-            {
-                "source": source,
-                "co2g_kwh": value,
-                "zone": payload.get("zone", response.get("countryCode", zone)),
-                "datetime": payload.get("datetime"),
-                "updated_at": payload.get("updatedAt"),
-                "emission_factor_type": payload.get("emissionFactorType", emission_factor_type),
-                "is_estimated": payload.get("isEstimated"),
-                "estimation_method": payload.get("estimationMethod"),
-            }
-        )
-        if not by_region and (metadata.zone is None or metadata.zone.casefold() != zone.casefold()):
-            raise ValueError(f"Expected zone {zone}, received {metadata.zone}.")
-        if emission_factor_type is not None and metadata.emission_factor_type != emission_factor_type:
-            raise ValueError("Unexpected emission factor type in carbon intensity response.")
-        return metadata
-
 
 class Location(ABC, BaseModel):
     """
