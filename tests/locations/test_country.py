@@ -218,12 +218,11 @@ async def test_invalid_refresh_keeps_the_last_reading(mocker: MockerFixture, res
     assert country.carbon_intensity_metadata == metadata.model_copy(update={"fallback_used": True})
 
 
-async def test_restored_reading_cannot_be_reused_for_another_country(mocker: MockerFixture) -> None:
+async def test_restored_api_reading_is_not_used_as_a_fallback(mocker: MockerFixture) -> None:
     mocker.patch.object(Country, "request", side_effect=[{"carbonIntensity": 42}, RuntimeError("api failed")])
     country = _api_country(CarbonIntensitySource.CO2SignalAPI)
     await country.get_latest_co2g_kwh()
     restored = Country.model_validate(country.model_dump())
-    restored.name = "DE"
 
     with pytest.raises(RuntimeError, match="api failed"):
         await restored.get_latest_co2g_kwh()

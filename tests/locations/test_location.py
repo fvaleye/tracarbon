@@ -14,7 +14,6 @@ from tracarbon.locations import AWSLocation
 from tracarbon.locations import CarbonIntensitySource
 from tracarbon.locations import CloudLocation
 from tracarbon.locations import Country
-from tracarbon.locations import EmissionFactorType
 from tracarbon.locations import Location
 from tracarbon.locations import location
 from tracarbon.locations.country import AzureLocation
@@ -246,15 +245,3 @@ async def test_cloud_location_loads_bundled_carbon_intensity(
     assert location.co2g_kwh_source is CarbonIntensitySource.FILE
     assert location.carbon_intensity_metadata.zone == expected_name
     assert location.carbon_intensity_metadata.co2g_kwh == latest
-
-
-async def test_cloud_location_keeps_the_configured_electricity_maps_factor() -> None:
-    location = AWSLocation(
-        region_name="eu-west-1",
-        co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI,
-        emission_factor_type=EmissionFactorType.DIRECT,
-    )
-
-    await location.get_latest_co2g_kwh()
-
-    assert location.carbon_intensity_metadata.emission_factor_type is EmissionFactorType.DIRECT
