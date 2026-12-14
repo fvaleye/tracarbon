@@ -73,6 +73,14 @@ def _parse_carbon_intensity(
     return metadata
 
 
+def _failure_reason(error: Exception) -> str:
+    import aiohttp
+
+    if isinstance(error, aiohttp.ClientResponseError):
+        return f"HTTP {error.status}"
+    return type(error).__name__
+
+
 class Country(Location):
     """
     Country definition.
@@ -282,7 +290,7 @@ class Country(Location):
             if metadata is None:
                 raise
             logger.error(
-                f"Failed to refresh carbon intensity for {location_name} ({type(error).__name__}). "
+                f"Failed to refresh carbon intensity for {location_name} ({_failure_reason(error)}). "
                 f"Using the last reading of {metadata.co2g_kwh} gCO2/kWh."
             )
         else:

@@ -41,9 +41,11 @@ async def test_request_rejects_a_json_array_instead_of_a_reading() -> None:
             await Location.request(str(server.make_url("/")))
 
 
-@pytest.mark.parametrize("status", [200, 500], ids=["invalid-reading", "http-error"])
-async def test_fallback_keeps_request_and_response_details_out_of_logs(
-    status: int, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    ("status", "logged_failure"), [(200, "ValueError"), (500, "HTTP 500")], ids=["invalid-reading", "http-error"]
+)
+async def test_fallback_log_names_the_failure_without_request_or_response_details(
+    status: int, logged_failure: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     async def fail(request: web.BaseRequest) -> web.Response:
         return web.json_response({"requestId": "PRIVATE_RESPONSE", "data": {}}, status=status)
@@ -61,6 +63,7 @@ async def test_fallback_keeps_request_and_response_details_out_of_logs(
 
     assert result == 74.0
     assert country.carbon_intensity_metadata.fallback_used
+    assert logged_failure in caplog.text
     assert "PRIVATE_" not in caplog.text
 
 
