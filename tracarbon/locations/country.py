@@ -34,6 +34,9 @@ __all__ = [
     "AzureLocation",
 ]
 
+_READING_CACHE_SECONDS = 3600
+_FALLBACK_RETRY_SECONDS = 60
+
 
 def _parse_carbon_intensity(
     response: dict[str, object],
@@ -301,7 +304,9 @@ class Country(Location):
         self.carbon_intensity_metadata = metadata
         self.co2g_kwh = metadata.co2g_kwh
         self._carbon_intensity_cache_key = cache_key
-        self._carbon_intensity_expires_at = time.monotonic() + (60 if metadata.fallback_used else 3600)
+        self._carbon_intensity_expires_at = time.monotonic() + (
+            _FALLBACK_RETRY_SECONDS if metadata.fallback_used else _READING_CACHE_SECONDS
+        )
         return self._require_co2g_kwh()
 
     def __hash__(self) -> int:
