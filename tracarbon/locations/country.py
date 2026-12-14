@@ -45,7 +45,7 @@ def _parse_carbon_intensity(
     payload = response.get("data", response)
     if not isinstance(payload, dict):
         raise ValueError("Expected an object containing carbonIntensity.")
-    value = payload["carbonIntensity"]
+    value = payload.get("carbonIntensity")
     if isinstance(value, bool) or value is None:
         raise ValueError("carbonIntensity must be a finite number.")
 

@@ -236,8 +236,8 @@ def test_nonfinite_carbon_intensity_cannot_seed_a_fallback() -> None:
 
 @pytest.mark.parametrize(
     "response",
-    [{"carbonIntensity": 999.0, "emissionFactorType": "invalid"}, {"data": None}],
-    ids=["invalid-metadata", "missing-payload"],
+    [{"carbonIntensity": 999.0, "emissionFactorType": "invalid"}, {"data": None}, {}],
+    ids=["invalid-metadata", "missing-payload", "missing-value"],
 )
 async def test_invalid_first_reading_is_retried_immediately(mocker: MockerFixture, response: dict[str, object]) -> None:
     mocker.patch.object(Country, "request", side_effect=[response, {"carbonIntensity": 42.0}])
