@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>API Reference &#8212; tracarbon 0.15.7 documentation</title>
+    <title>API Reference &#8212; tracarbon 0.15.8 documentation</title>
   
   
   
@@ -37,7 +37,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=241ed0f2"></script>
+    <script src="_static/documentation_options.js?v=cc047330"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'api_reference';</script>
@@ -51,7 +51,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15.7" />
+  <meta name="docsearch:version" content="0.15.8" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -123,8 +123,8 @@
       
     
     
-    <img src="_static/logo.svg" class="logo__image only-light" alt="tracarbon 0.15.7 documentation - Home"/>
-    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="tracarbon 0.15.7 documentation - Home"/>
+    <img src="_static/logo.svg" class="logo__image only-light" alt="tracarbon 0.15.8 documentation - Home"/>
+    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="tracarbon 0.15.8 documentation - Home"/>
   
   
 </a></div>
@@ -3541,7 +3541,7 @@ context: The context.</p>
 </dl>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="tracarbon.locations.location.CarbonIntensityMetadata.model_config">
-<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{}</span></span><a class="headerlink" href="#tracarbon.locations.location.CarbonIntensityMetadata.model_config" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'allow_inf_nan':</span> <span class="pre">False}</span></span><a class="headerlink" href="#tracarbon.locations.location.CarbonIntensityMetadata.model_config" title="Link to this definition">#</a></dt>
 <dd><p>Configuration for the model, should be a dictionary conforming to [<cite>ConfigDict</cite>][pydantic.config.ConfigDict].</p>
 </dd></dl>
 
@@ -3577,39 +3577,33 @@ context: The context.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="tracarbon.locations.location.Location.get_latest_co2g_kwh">
 <span class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">get_latest_co2g_kwh</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#tracarbon.locations.location.Location.get_latest_co2g_kwh" title="Link to this definition">#</a></dt>
-<dd><p>Get the latest co2g_kwh for France.</p>
+<dd><p>Return the location’s carbon intensity in gCO2/kWh.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>the latest co2g_kwh</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>float</p>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>float</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="tracarbon.locations.location.Location.model_config">
-<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{}</span></span><a class="headerlink" href="#tracarbon.locations.location.Location.model_config" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'allow_inf_nan':</span> <span class="pre">False}</span></span><a class="headerlink" href="#tracarbon.locations.location.Location.model_config" title="Link to this definition">#</a></dt>
 <dd><p>Configuration for the model, should be a dictionary conforming to [<cite>ConfigDict</cite>][pydantic.config.ConfigDict].</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="tracarbon.locations.location.Location.request">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">request</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">headers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#tracarbon.locations.location.Location.request" title="Link to this definition">#</a></dt>
-<dd><p>Launch an async request.</p>
+<dd><p>Fetch a JSON object and propagate HTTP errors to the caller.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>url</strong> (<em>str</em>) – url to request</p></li>
-<li><p><strong>headers</strong> (<em>Dict</em><em>[</em><em>str</em><em>, </em><em>str</em><em>] </em><em>| </em><em>None</em>) – headers to add to the request</p></li>
+<li><p><strong>url</strong> (<em>str</em>)</p></li>
+<li><p><strong>headers</strong> (<em>dict</em><em>[</em><em>str</em><em>, </em><em>str</em><em>] </em><em>| </em><em>None</em>)</p></li>
 </ul>
 </dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>the response</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><em>Dict</em>[str, <em>Any</em>]</p>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>dict[str, object]</p>
 </dd>
 </dl>
 </dd></dl>
@@ -3638,7 +3632,7 @@ context: The context.</p>
 </dl>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="tracarbon.locations.country.AWSLocation.model_config">
-<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{}</span></span><a class="headerlink" href="#tracarbon.locations.country.AWSLocation.model_config" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'allow_inf_nan':</span> <span class="pre">False}</span></span><a class="headerlink" href="#tracarbon.locations.country.AWSLocation.model_config" title="Link to this definition">#</a></dt>
 <dd><p>Configuration for the model, should be a dictionary conforming to [<cite>ConfigDict</cite>][pydantic.config.ConfigDict].</p>
 </dd></dl>
 
@@ -3689,7 +3683,7 @@ context: The context.</p>
 </dl>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="tracarbon.locations.country.AzureLocation.model_config">
-<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{}</span></span><a class="headerlink" href="#tracarbon.locations.country.AzureLocation.model_config" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'allow_inf_nan':</span> <span class="pre">False}</span></span><a class="headerlink" href="#tracarbon.locations.country.AzureLocation.model_config" title="Link to this definition">#</a></dt>
 <dd><p>Configuration for the model, should be a dictionary conforming to [<cite>ConfigDict</cite>][pydantic.config.ConfigDict].</p>
 </dd></dl>
 
@@ -3768,7 +3762,7 @@ context: The context.</p>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="tracarbon.locations.country.CloudLocation.model_config">
-<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{}</span></span><a class="headerlink" href="#tracarbon.locations.country.CloudLocation.model_config" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'allow_inf_nan':</span> <span class="pre">False}</span></span><a class="headerlink" href="#tracarbon.locations.country.CloudLocation.model_config" title="Link to this definition">#</a></dt>
 <dd><p>Configuration for the model, should be a dictionary conforming to [<cite>ConfigDict</cite>][pydantic.config.ConfigDict].</p>
 </dd></dl>
 
@@ -3801,6 +3795,8 @@ context: The context.</p>
 <dt class="sig sig-object py" id="tracarbon.locations.country.Country">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">tracarbon.locations.country.</span></span><span class="sig-name descname"><span class="pre">Country</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">co2g_kwh_source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">CarbonIntensitySource.FILE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">co2signal_api_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">co2signal_url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">co2g_kwh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">emission_factor_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">EmissionFactorType.LIFECYCLE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">carbon_intensity_metadata</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_center_provider</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_center_region</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#tracarbon.locations.country.Country" title="Link to this definition">#</a></dt>
 <dd><p>Country definition.</p>
+<p>With an API source, <code class="docutils literal notranslate"><span class="pre">co2g_kwh</span></code> set without <code class="docutils literal notranslate"><span class="pre">carbon_intensity_metadata</span></code> is the fallback until the first
+reading. A reading restored from <code class="docutils literal notranslate"><span class="pre">model_dump()</span></code> is not reused as a fallback.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -3872,13 +3868,10 @@ falling back to the TRACARBON_IPINFO_TOKEN environment variable</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="tracarbon.locations.country.Country.get_latest_co2g_kwh">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">get_latest_co2g_kwh</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#tracarbon.locations.country.Country.get_latest_co2g_kwh" title="Link to this definition">#</a></dt>
-<dd><p>Get the latest CO2g_kwh for the Location from Electricity Maps API or CO2 Signal API.</p>
+<dd><p>Return gCO2/kWh. A failed refresh reuses the last valid reading for the same URL and API key, or raises.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>the latest CO2g_kwh</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>float</p>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>float</p>
 </dd>
 </dl>
 </dd></dl>
@@ -3907,7 +3900,7 @@ falling back to the TRACARBON_IPINFO_TOKEN environment variable</p></li>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="tracarbon.locations.country.Country.model_config">
-<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{}</span></span><a class="headerlink" href="#tracarbon.locations.country.Country.model_config" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'allow_inf_nan':</span> <span class="pre">False}</span></span><a class="headerlink" href="#tracarbon.locations.country.Country.model_config" title="Link to this definition">#</a></dt>
 <dd><p>Configuration for the model, should be a dictionary conforming to [<cite>ConfigDict</cite>][pydantic.config.ConfigDict].</p>
 </dd></dl>
 
@@ -3958,7 +3951,7 @@ context: The context.</p>
 </dl>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="tracarbon.locations.country.GCPLocation.model_config">
-<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{}</span></span><a class="headerlink" href="#tracarbon.locations.country.GCPLocation.model_config" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">model_config</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'allow_inf_nan':</span> <span class="pre">False}</span></span><a class="headerlink" href="#tracarbon.locations.country.GCPLocation.model_config" title="Link to this definition">#</a></dt>
 <dd><p>Configuration for the model, should be a dictionary conforming to [<cite>ConfigDict</cite>][pydantic.config.ConfigDict].</p>
 </dd></dl>
 
