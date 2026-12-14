@@ -115,13 +115,20 @@ Set ``TRACARBON_EMISSION_FACTOR_TYPE`` to ``lifecycle`` (default) or ``direct``.
 
    TRACARBON_CO2SIGNAL_API_KEY=API_KEY TRACARBON_EMISSION_FACTOR_TYPE=direct tracarbon run --country-code-alpha-iso-2 fr
 
-Each location caches a successful response for one hour, independently of the
-measurement interval. A failed refresh uses the last successful value, marks
-``location.carbon_intensity_metadata.fallback_used``, and retries at most once a
-minute. If the first request fails,
-the error propagates and the CLI exits with an error. An invalid key does not
-automatically select bundled files. On AWS, GCP, and Azure, the default API uses
-the detected provider and region; without a key, their packaged region files apply.
+Tracarbon caches each location's reading for one hour, regardless of the
+measurement interval. It rejects nonfinite values and responses that conflict
+with the requested zone or emission factor.
+
+If a refresh fails, Tracarbon reuses the last valid reading for the same URL
+and API key, sets ``location.carbon_intensity_metadata.fallback_used`` to
+``True``, and waits at least 60 seconds before retrying.
+
+Without a fallback, Python raises the error and the next call retries at once.
+The CLI exits with a nonzero status. An invalid API key does not trigger a
+switch to bundled data.
+
+On AWS, GCP, and Azure, an Electricity Maps API key makes Tracarbon query by
+provider and region. Otherwise it uses bundled regional data.
 
 Application logging
 ===================
