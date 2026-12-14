@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.15.8](https://github.com/fvaleye/tracarbon/compare/v0.15.7...v0.15.8) (2026-12-14)
+
+
+### Bug Fixes
+
+* validate carbon intensity readings before caching them ([#603](https://github.com/fvaleye/tracarbon/issues/603)) ([7193890](https://github.com/fvaleye/tracarbon/commit/7193890529f827a0bed54ba31a89f9d24de355fb))
+
+
+### Dependencies
+
+* **deps:** Bump amannn/action-semantic-pull-request from 6.1.3 to 6.1.4 ([#600](https://github.com/fvaleye/tracarbon/issues/600)) ([f558bb7](https://github.com/fvaleye/tracarbon/commit/f558bb75b3fd8b6209fbccea1046f8d838ece130))
+* **deps:** Bump astral-sh/setup-uv from 10.4.0 to 10.4.2 ([#602](https://github.com/fvaleye/tracarbon/issues/602)) ([031ac94](https://github.com/fvaleye/tracarbon/commit/031ac94cdf43123c45667801c4bb7d195220c3e4))
+
 ## [0.15.7](https://github.com/fvaleye/tracarbon/compare/v0.15.6...v0.15.7) (2026-11-24)
 
 
