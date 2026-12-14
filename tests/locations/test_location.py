@@ -12,6 +12,7 @@ from tracarbon.exceptions import CountryIsMissing
 from tracarbon.hardwares import CloudProviders
 from tracarbon.locations import AWSLocation
 from tracarbon.locations import CarbonIntensitySource
+from tracarbon.locations import CloudLocation
 from tracarbon.locations import Country
 from tracarbon.locations import Location
 from tracarbon.locations import location
@@ -28,6 +29,42 @@ async def test_request_times_out(monkeypatch):
     async with RawTestServer(answer_late) as server:
         with pytest.raises(asyncio.TimeoutError):
             await Location.request(str(server.make_url("/")))
+
+
+async def test_request_rejects_a_json_array_instead_of_a_reading() -> None:
+    async def respond(request: web.BaseRequest) -> web.Response:
+        return web.json_response([{"carbonIntensity": 42.0}])
+
+    async with RawTestServer(respond) as server:
+        with pytest.raises(ValueError):
+            await Location.request(str(server.make_url("/")))
+
+
+@pytest.mark.parametrize(
+    ("status", "logged_failure"), [(200, "ValueError"), (500, "HTTP 500")], ids=["invalid-reading", "http-error"]
+)
+async def test_fallback_log_names_the_failure_without_request_or_response_details(
+    status: int, logged_failure: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def fail(request: web.BaseRequest) -> web.Response:
+        return web.json_response({"requestId": "PRIVATE_RESPONSE", "data": {}}, status=status)
+
+    fallback_co2g_kwh = 74.0
+    async with RawTestServer(fail) as server:
+        country = Country(
+            name="fr",
+            co2signal_url=str(server.make_url("/?project=PRIVATE_QUERY&zone=")),
+            co2signal_api_key="PRIVATE_KEY",
+            co2g_kwh_source=CarbonIntensitySource.CO2SignalAPI,
+            co2g_kwh=fallback_co2g_kwh,
+        )
+
+        result = await country.get_latest_co2g_kwh()
+
+    assert result == fallback_co2g_kwh
+    assert country.carbon_intensity_metadata.fallback_used
+    assert logged_failure in caplog.text
+    assert "PRIVATE_" not in caplog.text
 
 
 async def test_http_error_preserves_status_and_hides_api_key():
@@ -195,9 +232,17 @@ def test_cloud_location_rejects_unknown_regions(location_type, provider_name, re
         pytest.param(AzureLocation, "East US", "Azure(East US)", 415.755, id="azure-us"),
     ],
 )
-def test_cloud_location_loads_bundled_carbon_intensity(location_type, region_name, expected_name, co2g_kwh):
+async def test_cloud_location_loads_bundled_carbon_intensity(
+    location_type: type[CloudLocation], region_name: str, expected_name: str, co2g_kwh: float
+) -> None:
     location = location_type(region_name=region_name)
+
+    latest = await location.get_latest_co2g_kwh()
+    bundled = await location.get_co2g_kwh()
 
     assert location.name == expected_name
     assert location.co2g_kwh == pytest.approx(co2g_kwh)
+    assert latest == bundled == location.co2g_kwh
     assert location.co2g_kwh_source is CarbonIntensitySource.FILE
+    assert location.carbon_intensity_metadata.zone == expected_name
+    assert location.carbon_intensity_metadata.co2g_kwh == latest
