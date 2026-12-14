@@ -89,9 +89,8 @@ class Country(Location):
     """
     Country definition.
 
-    To provide an initial fallback for an API source, set ``co2g_kwh`` without
-    ``carbon_intensity_metadata``. Restoring a previous API reading from
-    ``model_dump()`` requires a fresh request because the dump omits the cache key.
+    With an API source, ``co2g_kwh`` set without ``carbon_intensity_metadata`` is the fallback until the first
+    reading. A reading restored from ``model_dump()`` is not reused as a fallback.
     """
 
     data_center_provider: str | None = None
@@ -251,11 +250,7 @@ class Country(Location):
         return cls.from_file(country_code_alpha_iso_2=country_code_alpha_iso_2)
 
     async def get_latest_co2g_kwh(self) -> float:
-        """
-        Return gCO2/kWh, reusing the last valid reading for the same URL and API key if a refresh fails.
-
-        Without such a reading, the request or validation error propagates.
-        """
+        """Return gCO2/kWh. A failed refresh reuses the last valid reading for the same URL and API key, or raises."""
         if self.co2g_kwh_source == CarbonIntensitySource.FILE:
             co2g_kwh = self._require_co2g_kwh()
             self.carbon_intensity_metadata = self.carbon_intensity_metadata.model_copy(
