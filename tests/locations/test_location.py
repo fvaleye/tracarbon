@@ -49,18 +49,19 @@ async def test_fallback_log_names_the_failure_without_request_or_response_detail
     async def fail(request: web.BaseRequest) -> web.Response:
         return web.json_response({"requestId": "PRIVATE_RESPONSE", "data": {}}, status=status)
 
+    fallback_co2g_kwh = 74.0
     async with RawTestServer(fail) as server:
         country = Country(
             name="fr",
             co2signal_url=str(server.make_url("/?project=PRIVATE_QUERY&zone=")),
             co2signal_api_key="PRIVATE_KEY",
             co2g_kwh_source=CarbonIntensitySource.CO2SignalAPI,
-            co2g_kwh=74.0,
+            co2g_kwh=fallback_co2g_kwh,
         )
 
         result = await country.get_latest_co2g_kwh()
 
-    assert result == 74.0
+    assert result == fallback_co2g_kwh
     assert country.carbon_intensity_metadata.fallback_used
     assert logged_failure in caplog.text
     assert "PRIVATE_" not in caplog.text

@@ -85,45 +85,47 @@ async def test_configuration_change_disables_cached_fallback(mocker: MockerFixtu
 
 async def test_co2_signal_reads_the_country_and_nested_timestamp(mocker: MockerFixture) -> None:
     country = _api_country(CarbonIntensitySource.CO2SignalAPI, name="fr")
-    response = {
-        "countryCode": "FR",
-        "data": {"carbonIntensity": 51.1, "datetime": "2017-02-09T08:30:00.000Z"},
-    }
+    co2_expected = 51.1
+    measured_at = "2017-02-09T08:30:00.000Z"
+    response = {"countryCode": "FR", "data": {"carbonIntensity": co2_expected, "datetime": measured_at}}
     mocker.patch.object(Country, "request", return_value=response)
 
     result = await country.get_latest_co2g_kwh()
 
-    assert result == country.co2g_kwh == 51.1
+    assert result == country.co2g_kwh == co2_expected
     assert country.carbon_intensity_metadata.zone == "FR"
-    assert country.carbon_intensity_metadata.datetime == "2017-02-09T08:30:00.000Z"
+    assert country.carbon_intensity_metadata.datetime == measured_at
 
 
 async def test_co2_signal_preserves_estimate_details_from_flat_responses(mocker: MockerFixture) -> None:
     country = _api_country(CarbonIntensitySource.CO2SignalAPI, name="fr")
+    co2_expected = 83
+    estimation_method = "TIME_SLICER_AVERAGE"
     response = {
         "zone": "FR",
-        "carbonIntensity": 83,
+        "carbonIntensity": co2_expected,
         "emissionFactorType": "lifecycle",
         "isEstimated": True,
-        "estimationMethod": "TIME_SLICER_AVERAGE",
+        "estimationMethod": estimation_method,
     }
     mocker.patch.object(Country, "request", return_value=response)
 
     result = await country.get_latest_co2g_kwh()
 
-    assert result == country.co2g_kwh == 83
+    assert result == country.co2g_kwh == co2_expected
     assert country.carbon_intensity_metadata.is_estimated is True
-    assert country.carbon_intensity_metadata.estimation_method == "TIME_SLICER_AVERAGE"
+    assert country.carbon_intensity_metadata.estimation_method == estimation_method
     assert country.carbon_intensity_metadata.emission_factor_type == EmissionFactorType.LIFECYCLE
 
 
 async def test_local_reading_needs_no_api_key() -> None:
-    country = Country(name="fr", co2signal_api_key="", co2g_kwh=51.1)
+    co2_expected = 51.1
+    country = Country(name="fr", co2signal_api_key="", co2g_kwh=co2_expected)
 
     result = await country.get_latest_co2g_kwh()
 
-    assert result == 51.1
-    assert country.carbon_intensity_metadata == CarbonIntensityMetadata(zone="fr", co2g_kwh=result)
+    assert result == co2_expected
+    assert country.carbon_intensity_metadata == CarbonIntensityMetadata(zone="fr", co2g_kwh=co2_expected)
 
 
 async def test_electricity_maps_requests_lifecycle_factors_by_default(mocker: MockerFixture) -> None:
@@ -165,12 +167,13 @@ async def test_electricity_maps_requests_lifecycle_factors_by_default(mocker: Mo
 async def test_null_metadata_defaults_to_the_requested_zone_and_factor(mocker: MockerFixture) -> None:
     country = _api_country(CarbonIntensitySource.ElectricityMapsAPI)
     country.emission_factor_type = EmissionFactorType.DIRECT
-    response = {"carbonIntensity": 42.0, "zone": None, "emissionFactorType": None}
+    co2_expected = 42.0
+    response = {"carbonIntensity": co2_expected, "zone": None, "emissionFactorType": None}
     request = mocker.patch.object(Country, "request", return_value=response)
 
     result = await country.get_latest_co2g_kwh()
 
-    assert result == 42.0
+    assert result == co2_expected
     assert country.carbon_intensity_metadata.zone == "FR"
     assert country.carbon_intensity_metadata.emission_factor_type == EmissionFactorType.DIRECT
     assert parse_qs(urlparse(request.call_args.kwargs["url"]).query)["emissionFactorType"] == ["direct"]
@@ -230,7 +233,7 @@ async def test_restored_api_reading_is_not_used_as_a_fallback(mocker: MockerFixt
         await restored.get_latest_co2g_kwh()
 
 
-def test_nonfinite_carbon_intensity_cannot_seed_a_fallback() -> None:
+def test_country_rejects_a_nonfinite_carbon_intensity() -> None:
     with pytest.raises(ValueError):
         Country(name="FR", co2g_kwh=float("nan"))
 
@@ -250,20 +253,21 @@ async def test_unexpected_error_is_raised_instead_of_falling_back(mocker: Mocker
     ids=["invalid-metadata", "missing-payload", "missing-value"],
 )
 async def test_invalid_first_reading_is_retried_immediately(mocker: MockerFixture, response: dict[str, object]) -> None:
-    mocker.patch.object(Country, "request", side_effect=[response, {"carbonIntensity": 42.0}])
+    co2_expected = 42.0
+    mocker.patch.object(Country, "request", side_effect=[response, {"carbonIntensity": co2_expected}])
     country = _api_country(CarbonIntensitySource.ElectricityMapsAPI)
 
     with pytest.raises(ValueError):
         await country.get_latest_co2g_kwh()
 
     assert country.co2g_kwh is None
-    assert await country.get_latest_co2g_kwh() == 42.0
+    assert await country.get_latest_co2g_kwh() == co2_expected
 
 
 async def test_data_center_lookup_uses_the_returned_grid_zone(mocker: MockerFixture) -> None:
     co2_expected = 35.0
-    request = mocker.patch.object(Country, "request", return_value={"carbonIntensity": co2_expected, "zone": "IE"})
-
+    grid_zone = "IE"
+    request = mocker.patch.object(Country, "request", return_value={"carbonIntensity": co2_expected, "zone": grid_zone})
     country = Country(
         name="AWS(eu-west-1)",
         co2signal_api_key="API_KEY",
@@ -277,7 +281,7 @@ async def test_data_center_lookup_uses_the_returned_grid_zone(mocker: MockerFixt
     result = await country.get_latest_co2g_kwh()
 
     assert result == co2_expected
-    assert country.carbon_intensity_metadata.zone == "IE"
+    assert country.carbon_intensity_metadata.zone == grid_zone
     assert parse_qs(urlparse(request.call_args.kwargs["url"]).query) == {
         "dataCenterProvider": ["aws"],
         "dataCenterRegion": ["eu-west-1"],
