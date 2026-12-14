@@ -1,3 +1,4 @@
+import asyncio
 import csv
 import importlib.resources
 import os
@@ -291,12 +292,14 @@ class Country(Location):
         ):
             return self.co2g_kwh
 
+        import aiohttp
+
         try:
             response = await self.request(url=url, headers={"auth-token": api_key})
             metadata = _parse_carbon_intensity(
                 response, source=source, requested_zone=requested_zone, requested_factor=requested_factor
             )
-        except Exception as error:
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
             metadata = self._fallback_metadata(cache_key)
             if metadata is None:
                 raise

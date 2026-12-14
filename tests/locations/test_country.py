@@ -49,7 +49,7 @@ def test_carbon_intensity_cache_expires_across_event_loops(
     successful_metadata = country.carbon_intensity_metadata
 
     clock.return_value = 8200.0
-    request.side_effect = RuntimeError("api failed")
+    request.side_effect = asyncio.TimeoutError("api failed")
     assert asyncio.run(country.get_latest_co2g_kwh()) == 200.0
     assert request.await_count == 3
     assert country.carbon_intensity_metadata == successful_metadata.model_copy(update={"fallback_used": True})
@@ -68,13 +68,15 @@ def test_carbon_intensity_cache_expires_across_event_loops(
 @pytest.mark.parametrize("changed_field", ["name", "co2signal_api_key"])
 async def test_configuration_change_disables_cached_fallback(mocker: MockerFixture, changed_field: str) -> None:
     request = mocker.patch.object(
-        Country, "request", side_effect=[{"carbonIntensity": 100.0}, RuntimeError("api failed"), {"carbonIntensity": 0}]
+        Country,
+        "request",
+        side_effect=[{"carbonIntensity": 100.0}, asyncio.TimeoutError("api failed"), {"carbonIntensity": 0}],
     )
     country = _api_country(CarbonIntensitySource.CO2SignalAPI)
     assert await country.get_latest_co2g_kwh() == 100.0
 
     setattr(country, changed_field, "changed")
-    with pytest.raises(RuntimeError, match="api failed"):
+    with pytest.raises(asyncio.TimeoutError, match="api failed"):
         await country.get_latest_co2g_kwh()
 
     assert await country.get_latest_co2g_kwh() == 0.0
@@ -176,7 +178,7 @@ async def test_null_metadata_defaults_to_the_requested_zone_and_factor(mocker: M
 
 async def test_first_request_failure_marks_the_supplied_reading_as_a_fallback(mocker: MockerFixture) -> None:
     co2_expected = 74.0
-    mocker.patch.object(Country, "request", side_effect=RuntimeError("api failed"))
+    mocker.patch.object(Country, "request", side_effect=asyncio.TimeoutError("api failed"))
     country = _api_country(CarbonIntensitySource.ElectricityMapsAPI)
     country.co2g_kwh = co2_expected
 
@@ -219,18 +221,27 @@ async def test_invalid_refresh_keeps_the_last_reading(mocker: MockerFixture, res
 
 
 async def test_restored_api_reading_is_not_used_as_a_fallback(mocker: MockerFixture) -> None:
-    mocker.patch.object(Country, "request", side_effect=[{"carbonIntensity": 42}, RuntimeError("api failed")])
+    mocker.patch.object(Country, "request", side_effect=[{"carbonIntensity": 42}, asyncio.TimeoutError("api failed")])
     country = _api_country(CarbonIntensitySource.CO2SignalAPI)
     await country.get_latest_co2g_kwh()
     restored = Country.model_validate(country.model_dump())
 
-    with pytest.raises(RuntimeError, match="api failed"):
+    with pytest.raises(asyncio.TimeoutError, match="api failed"):
         await restored.get_latest_co2g_kwh()
 
 
 def test_nonfinite_carbon_intensity_cannot_seed_a_fallback() -> None:
     with pytest.raises(ValueError):
         Country(name="FR", co2g_kwh=float("nan"))
+
+
+async def test_unexpected_error_is_raised_instead_of_falling_back(mocker: MockerFixture) -> None:
+    mocker.patch.object(Country, "request", side_effect=RuntimeError("unexpected"))
+    country = _api_country(CarbonIntensitySource.ElectricityMapsAPI)
+    country.co2g_kwh = 74.0
+
+    with pytest.raises(RuntimeError, match="unexpected"):
+        await country.get_latest_co2g_kwh()
 
 
 @pytest.mark.parametrize(
