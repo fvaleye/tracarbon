@@ -77,11 +77,6 @@ Emissions
 Locations
 =========
 
-To provide an initial fallback for a ``Country`` with an API source, set
-``co2g_kwh`` without ``carbon_intensity_metadata``. Restoring a previous API
-reading from ``model_dump()`` requires a fresh request because the dump omits
-the cache key.
-
 .. automodule:: tracarbon.locations.location
     :members:
 

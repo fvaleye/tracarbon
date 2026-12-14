@@ -123,11 +123,13 @@ If a refresh fails, Tracarbon reuses the last valid reading for the same URL
 and API key, sets ``location.carbon_intensity_metadata.fallback_used`` to
 ``True``, and waits at least 60 seconds before retrying.
 
-Without a fallback, Python raises the error and the CLI exits with a nonzero
-status. An invalid API key does not trigger a switch to bundled data.
+Without a fallback, Python raises the error, and each later call sends a new
+request with no retry delay. The CLI exits with a nonzero status. An invalid
+API key does not trigger a switch to bundled data.
 
 On AWS, GCP, and Azure, Tracarbon queries Electricity Maps by provider and
-region. Without an API key, it uses bundled regional data.
+region when an API key is set and the API URL points to Electricity Maps (the
+default). Otherwise it uses bundled regional data.
 
 Application logging
 ===================

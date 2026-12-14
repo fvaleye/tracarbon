@@ -87,6 +87,10 @@ def _failure_reason(error: Exception) -> str:
 class Country(Location):
     """
     Country definition.
+
+    To provide an initial fallback for an API source, set ``co2g_kwh`` without
+    ``carbon_intensity_metadata``. Restoring a previous API reading from
+    ``model_dump()`` requires a fresh request because the dump omits the cache key.
     """
 
     data_center_provider: str | None = None
@@ -246,7 +250,11 @@ class Country(Location):
         return cls.from_file(country_code_alpha_iso_2=country_code_alpha_iso_2)
 
     async def get_latest_co2g_kwh(self) -> float:
-        """Return gCO2/kWh, reusing the last valid reading if a refresh fails."""
+        """
+        Return gCO2/kWh, reusing the last valid reading for the same URL and API key if a refresh fails.
+
+        Without such a reading, the request or validation error propagates.
+        """
         if self.co2g_kwh_source == CarbonIntensitySource.FILE:
             co2g_kwh = self._require_co2g_kwh()
             self.carbon_intensity_metadata = self.carbon_intensity_metadata.model_copy(
