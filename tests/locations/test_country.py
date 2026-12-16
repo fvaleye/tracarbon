@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 import pytest
 from pytest_mock import MockerFixture
 
+from tracarbon.exceptions import CountryIsMissing
 from tracarbon.hardwares.cloud_providers import AWS
 from tracarbon.hardwares.cloud_providers import GCP
 from tracarbon.hardwares.cloud_providers import Azure
@@ -22,6 +23,7 @@ API_URLS = {
     CarbonIntensitySource.CO2SignalAPI: "https://api.co2signal.com/v1/latest?countryCode=",
     CarbonIntensitySource.ElectricityMapsAPI: "https://api.electricitymaps.com/v4/carbon-intensity/latest",
 }
+ELECTRICITY_MAPS_V5_URL = "https://api.electricitymaps.com/v5/carbon-intensity/actuals/latest"
 
 
 def _api_country(source: CarbonIntensitySource, *, name: str = "FR") -> Country:
@@ -162,6 +164,74 @@ async def test_electricity_maps_requests_lifecycle_factors_by_default(mocker: Mo
         "emissionFactorType": ["lifecycle"],
         "zone": ["FR"],
     }
+
+
+async def test_electricity_maps_v5_uses_the_explicit_zone_on_cloud_hosts(mocker: MockerFixture) -> None:
+    mocker.patch.object(
+        CloudProviders, "auto_detect", return_value=AWS(region_name="eu-west-1", instance_type="m5.large")
+    )
+    zone = "DK-DK2"
+    country = Country.get_location(
+        co2signal_api_key="API_KEY", co2signal_url=ELECTRICITY_MAPS_V5_URL, country_code_alpha_iso_2=zone
+    )
+    value = 129.47
+    measured_at = "2026-11-30T08:15:00.000Z"
+    response = {
+        "zone": zone,
+        "unit": "gCO₂eq/kWh",
+        "emissionFactorType": "lifecycle",
+        "data": {"value": value, "datetime": measured_at, "isEstimated": True},
+    }
+    request = mocker.patch.object(Country, "request", return_value=response)
+
+    result = await country.get_latest_co2g_kwh()
+
+    assert result == country.co2g_kwh == value
+    assert country.carbon_intensity_metadata == CarbonIntensityMetadata(
+        source=CarbonIntensitySource.ElectricityMapsAPI,
+        co2g_kwh=value,
+        zone=zone,
+        emission_factor_type=EmissionFactorType.LIFECYCLE,
+        datetime=measured_at,
+        is_estimated=True,
+    )
+    assert parse_qs(urlparse(request.call_args.kwargs["url"]).query) == {
+        "emissionFactorType": ["lifecycle"],
+        "zone": [zone],
+    }
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        pytest.param({"zone": "DE"}, id="wrong-zone"),
+        pytest.param({"emissionFactorType": "direct"}, id="wrong-factor"),
+        pytest.param({"unit": "MW"}, id="wrong-unit"),
+        pytest.param({"zone": None}, id="missing-zone"),
+        pytest.param({"emissionFactorType": None}, id="missing-factor"),
+        pytest.param({"data": None}, id="missing-data"),
+        pytest.param({"zone": "DE", "data": {"value": 92, "data": {"carbonIntensity": 999}}}, id="nested-zone-bypass"),
+    ],
+)
+async def test_invalid_v5_reading_uses_the_fallback(mocker: MockerFixture, invalid: dict[str, object]) -> None:
+    country = _api_country(CarbonIntensitySource.ElectricityMapsAPI)
+    country.co2signal_url = ELECTRICITY_MAPS_V5_URL
+    country.co2g_kwh = 0
+    response = {"zone": "FR", "emissionFactorType": "lifecycle", "unit": "gCO₂eq/kWh", "data": {"value": 999}}
+    mocker.patch.object(Country, "request", return_value=response | invalid)
+
+    result = await country.get_latest_co2g_kwh()
+
+    assert result == 0
+    assert country.carbon_intensity_metadata.fallback_used
+
+
+def test_electricity_maps_v5_requires_an_explicit_zone(mocker: MockerFixture) -> None:
+    mocker.patch.object(CloudProviders, "auto_detect", return_value=None)
+    mocker.patch.object(Country, "get_current_country", return_value="FR")
+
+    with pytest.raises(CountryIsMissing, match="v5"):
+        Country.get_location(co2signal_api_key="API_KEY", co2signal_url=ELECTRICITY_MAPS_V5_URL)
 
 
 async def test_null_metadata_defaults_to_the_requested_zone_and_factor(mocker: MockerFixture) -> None:
