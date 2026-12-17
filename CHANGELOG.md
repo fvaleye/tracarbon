@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/fvaleye/tracarbon/compare/v0.15.8...v0.16.0) (2026-12-17)
+
+
+### Features
+
+* read carbon intensity from Electricity Maps v5 ([#605](https://github.com/fvaleye/tracarbon/issues/605)) ([76e1355](https://github.com/fvaleye/tracarbon/commit/76e1355ddeae9872b82f2d6c18b26c22abf009f6))
+
 ## [0.15.8](https://github.com/fvaleye/tracarbon/compare/v0.15.7...v0.15.8) (2026-12-14)
 
 
