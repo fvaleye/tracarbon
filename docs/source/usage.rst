@@ -115,6 +115,16 @@ Set ``TRACARBON_EMISSION_FACTOR_TYPE`` to ``lifecycle`` (default) or ``direct``.
 
    TRACARBON_CO2SIGNAL_API_KEY=API_KEY TRACARBON_EMISSION_FACTOR_TYPE=direct tracarbon run --country-code-alpha-iso-2 fr
 
+To use `Electricity Maps v5 <https://app.electricitymaps.com/docs/reference/sustainability/carbon-intensity/actuals/latest>`_,
+set the endpoint and pass a zone. Tracarbon requires it with v5, which has no
+provider and region lookup. Grid zones such as ``DK-DK2`` are not always
+country codes.
+
+.. code-block:: console
+
+   export TRACARBON_CO2SIGNAL_URL=https://api.electricitymaps.com/v5/carbon-intensity/actuals/latest
+   TRACARBON_CO2SIGNAL_API_KEY=API_KEY tracarbon run --country-code-alpha-iso-2 DK-DK2
+
 Tracarbon caches each location's reading for one hour, regardless of the
 measurement interval. It rejects nonfinite values and responses that conflict
 with the requested zone or emission factor.
@@ -127,7 +137,7 @@ Without a fallback, Python raises the error and the next call retries at once.
 The CLI exits with a nonzero status. An invalid API key does not trigger a
 switch to bundled data.
 
-On AWS, GCP, and Azure, an Electricity Maps API key makes Tracarbon query by
+On AWS, GCP, and Azure, an Electricity Maps API key makes Tracarbon query v4 by
 provider and region. Otherwise it uses bundled regional data.
 
 Application logging

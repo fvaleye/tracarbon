@@ -5,6 +5,7 @@ import os
 import time
 import warnings
 from typing import Any
+from urllib.parse import ParseResult
 from urllib.parse import urlencode
 from urllib.parse import urlparse
 
@@ -39,31 +40,61 @@ _READING_CACHE_SECONDS = 3600
 _FALLBACK_RETRY_SECONDS = 60
 
 
+def _carbon_intensity_source(api_key: str | None, endpoint: ParseResult) -> CarbonIntensitySource:
+    if not api_key:
+        return CarbonIntensitySource.FILE
+    host = endpoint.hostname or ""
+    if host == "electricitymaps.com" or host.endswith(".electricitymaps.com"):
+        return CarbonIntensitySource.ElectricityMapsAPI
+    return CarbonIntensitySource.CO2SignalAPI
+
+
+def _is_electricity_maps_v5(source: CarbonIntensitySource, endpoint: ParseResult) -> bool:
+    return source == CarbonIntensitySource.ElectricityMapsAPI and endpoint.path == "/v5/carbon-intensity/actuals/latest"
+
+
+def _require_reading(data: object) -> dict[str, object]:
+    if not isinstance(data, dict):
+        raise ValueError("Expected an object containing the carbon intensity.")
+    return data
+
+
 def _parse_carbon_intensity(
     response: dict[str, object],
     *,
+    url: str,
     source: CarbonIntensitySource,
     requested_zone: str | None,
     requested_factor: EmissionFactorType | None,
 ) -> CarbonIntensityMetadata:
-    payload = response.get("data", response)
-    if not isinstance(payload, dict):
-        raise ValueError("Expected an object containing carbonIntensity.")
-    value = payload.get("carbonIntensity")
+    if _is_electricity_maps_v5(source, urlparse(url)):
+        zone = response.get("zone")
+        factor = response.get("emissionFactorType")
+        if zone is None or factor is None or response.get("unit") != "gCO₂eq/kWh":
+            raise ValueError("Expected a zone, emission factor, and gCO₂eq/kWh unit in the v5 response.")
+        reading = _require_reading(response.get("data"))
+        value = reading.get("value")
+    else:
+        reading = _require_reading(response.get("data", response))
+        value = reading.get("carbonIntensity")
+        zone = reading.get("zone")
+        if zone is None:
+            zone = response.get("countryCode")
+        factor = reading.get("emissionFactorType")
+
     if isinstance(value, bool) or value is None:
         raise ValueError("carbonIntensity must be a finite number.")
 
-    zone = payload.get("zone")
     metadata = CarbonIntensityMetadata.model_validate(
         {
             "source": source,
             "co2g_kwh": value,
-            "zone": zone if zone is not None else response.get("countryCode"),
-            "datetime": payload.get("datetime"),
-            "updated_at": payload.get("updatedAt"),
-            "emission_factor_type": payload.get("emissionFactorType"),
-            "is_estimated": payload.get("isEstimated"),
-            "estimation_method": payload.get("estimationMethod"),
+            "zone": zone,
+            "datetime": reading.get("datetime"),
+            "updated_at": reading.get("updatedAt"),
+            "emission_factor_type": factor,
+            "is_estimated": reading.get("isEstimated"),
+            "estimation_method": reading.get("estimationMethod"),
         }
     )
     if (
@@ -193,30 +224,33 @@ class Country(Location):
         emission_factor_type: str | None = None,
     ) -> "Country":
         """
-        Get the current location automatically: on cloud provider or a country.
+        Resolve a cloud region or country. Electricity Maps v5 always uses the supplied zone.
 
-        :param country_code_alpha_iso_2: the alpha iso 2 country name.
+        :param country_code_alpha_iso_2: the alpha iso 2 country code or Electricity Maps zone, required for v5.
         :param co2signal_api_key: api key for fetching CO2 Signal API or Electricity Maps API.
         :param co2signal_url: api url for fetching the carbon intensity API endpoint.
         :param emission_factor_type: the emission factor type (lifecycle or direct) for Electricity Maps API.
         :return: the country
         """
-        is_electricity_maps = False
-        if co2signal_url:
-            host = urlparse(co2signal_url).hostname or ""
-            is_electricity_maps = host == "electricitymaps.com" or host.endswith(".electricitymaps.com")
+        endpoint = urlparse(co2signal_url or "")
+        source = _carbon_intensity_source(co2signal_api_key, endpoint)
+        requires_zone = _is_electricity_maps_v5(source, endpoint)
+        if requires_zone and not country_code_alpha_iso_2:
+            raise CountryIsMissing(
+                "Electricity Maps v5 needs an explicit zone. Set it with --country-code-alpha-iso-2 on the CLI, "
+                "or with TracarbonBuilder.with_location in Python."
+            )
         factor_type = EmissionFactorType(emission_factor_type) if emission_factor_type else EmissionFactorType.LIFECYCLE
 
-        # Cloud Providers
-        cloud_provider = CloudProviders.auto_detect()
+        cloud_provider = None if requires_zone else CloudProviders.auto_detect()
         if cloud_provider:
-            provider_display_name = type(cloud_provider).__name__
-            if co2signal_api_key and is_electricity_maps:
+            if source == CarbonIntensitySource.ElectricityMapsAPI:
+                provider_display_name = type(cloud_provider).__name__
                 return cls(
                     co2signal_api_key=co2signal_api_key,
                     co2signal_url=co2signal_url,
                     name=f"{provider_display_name}({cloud_provider.region_name})",
-                    co2g_kwh_source=CarbonIntensitySource.ElectricityMapsAPI,
+                    co2g_kwh_source=source,
                     emission_factor_type=factor_type,
                     data_center_provider=provider_display_name.lower(),
                     data_center_region=cloud_provider.region_name,
@@ -228,13 +262,8 @@ class Country(Location):
             if isinstance(cloud_provider, Azure):
                 return AzureLocation(region_name=cloud_provider.region_name)
 
-        # Local
-        if not country_code_alpha_iso_2:
-            country_code_alpha_iso_2 = cls.get_current_country()
-        if co2signal_api_key:
-            source = (
-                CarbonIntensitySource.ElectricityMapsAPI if is_electricity_maps else CarbonIntensitySource.CO2SignalAPI
-            )
+        country_code_alpha_iso_2 = country_code_alpha_iso_2 or cls.get_current_country()
+        if source != CarbonIntensitySource.FILE:
             return cls(
                 co2signal_api_key=co2signal_api_key,
                 co2signal_url=co2signal_url,
@@ -292,7 +321,7 @@ class Country(Location):
         try:
             response = await self.request(url=url, headers={"auth-token": api_key})
             metadata = _parse_carbon_intensity(
-                response, source=source, requested_zone=requested_zone, requested_factor=requested_factor
+                response, url=url, source=source, requested_zone=requested_zone, requested_factor=requested_factor
             )
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
             metadata = self._fallback_metadata(cache_key)

@@ -156,7 +156,7 @@ Set the variables below in your environment or a `.env` file. See [configuration
 | Parameter | Description |
 | --- | --- |
 | `TRACARBON_CO2SIGNAL_API_KEY` | The [Electricity Maps](https://app.electricitymaps.com/developer-hub/api/reference) API key. The variable keeps its CO2Signal name for compatibility. |
-| `TRACARBON_CO2SIGNAL_URL` | The carbon intensity endpoint. Defaults to the Electricity Maps `https://api.electricitymaps.com/v4/carbon-intensity/latest`. |
+| `TRACARBON_CO2SIGNAL_URL` | The carbon intensity endpoint. Defaults to `https://api.electricitymaps.com/v4/carbon-intensity/latest`. For v5, see [Live API](docs/source/usage.rst#live-api). |
 | `TRACARBON_EMISSION_FACTOR_TYPE` | The Electricity Maps emission factor: `lifecycle` (default) or `direct`. |
 | `TRACARBON_METRIC_PREFIX_NAME` | Metric name prefix. Defaults to `tracarbon`. |
 | `TRACARBON_INTERVAL_IN_SECONDS` | Positive measurement interval in seconds. Defaults to `60`. |
