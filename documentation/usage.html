@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Usage &#8212; tracarbon 0.15.8 documentation</title>
+    <title>Usage &#8212; tracarbon 0.16.0 documentation</title>
   
   
   
@@ -37,7 +37,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=cc047330"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'usage';</script>
@@ -51,7 +51,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15.8" />
+  <meta name="docsearch:version" content="0.16.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -123,8 +123,8 @@
       
     
     
-    <img src="_static/logo.svg" class="logo__image only-light" alt="tracarbon 0.15.8 documentation - Home"/>
-    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="tracarbon 0.15.8 documentation - Home"/>
+    <img src="_static/logo.svg" class="logo__image only-light" alt="tracarbon 0.16.0 documentation - Home"/>
+    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="tracarbon 0.16.0 documentation - Home"/>
   
   
 </a></div>
@@ -492,6 +492,14 @@ Set <code class="docutils literal notranslate"><span class="pre">TRACARBON_EMISS
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">TRACARBON_CO2SIGNAL_API_KEY=API_KEY TRACARBON_EMISSION_FACTOR_TYPE=direct tracarbon run --country-code-alpha-iso-2 fr</span>
 </pre></div>
 </div>
+<p>To use <a class="reference external" href="https://app.electricitymaps.com/docs/reference/sustainability/carbon-intensity/actuals/latest">Electricity Maps v5</a>,
+set the endpoint and pass a zone. Tracarbon requires it with v5, which has no
+provider and region lookup. Grid zones such as <code class="docutils literal notranslate"><span class="pre">DK-DK2</span></code> are not always
+country codes.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">export TRACARBON_CO2SIGNAL_URL=https://api.electricitymaps.com/v5/carbon-intensity/actuals/latest</span>
+<span class="go">TRACARBON_CO2SIGNAL_API_KEY=API_KEY tracarbon run --country-code-alpha-iso-2 DK-DK2</span>
+</pre></div>
+</div>
 <p>Tracarbon caches each location’s reading for one hour, regardless of the
 measurement interval. It rejects nonfinite values and responses that conflict
 with the requested zone or emission factor.</p>
@@ -501,7 +509,7 @@ and API key, sets <code class="docutils literal notranslate"><span class="pre">l
 <p>Without a fallback, Python raises the error and the next call retries at once.
 The CLI exits with a nonzero status. An invalid API key does not trigger a
 switch to bundled data.</p>
-<p>On AWS, GCP, and Azure, an Electricity Maps API key makes Tracarbon query by
+<p>On AWS, GCP, and Azure, an Electricity Maps API key makes Tracarbon query v4 by
 provider and region. Otherwise it uses bundled regional data.</p>
 </section>
 </section>

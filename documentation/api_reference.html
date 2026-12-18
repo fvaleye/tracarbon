@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>API Reference &#8212; tracarbon 0.15.8 documentation</title>
+    <title>API Reference &#8212; tracarbon 0.16.0 documentation</title>
   
   
   
@@ -37,7 +37,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=cc047330"></script>
+    <script src="_static/documentation_options.js?v=7de89ed4"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'api_reference';</script>
@@ -51,7 +51,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.15.8" />
+  <meta name="docsearch:version" content="0.16.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -123,8 +123,8 @@
       
     
     
-    <img src="_static/logo.svg" class="logo__image only-light" alt="tracarbon 0.15.8 documentation - Home"/>
-    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="tracarbon 0.15.8 documentation - Home"/>
+    <img src="_static/logo.svg" class="logo__image only-light" alt="tracarbon 0.16.0 documentation - Home"/>
+    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="tracarbon 0.16.0 documentation - Home"/>
   
   
 </a></div>
@@ -3879,11 +3879,11 @@ falling back to the TRACARBON_IPINFO_TOKEN environment variable</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="tracarbon.locations.country.Country.get_location">
 <span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">get_location</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">co2signal_api_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">co2signal_url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">country_code_alpha_iso_2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">emission_factor_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#tracarbon.locations.country.Country.get_location" title="Link to this definition">#</a></dt>
-<dd><p>Get the current location automatically: on cloud provider or a country.</p>
+<dd><p>Resolve a cloud region or country. Electricity Maps v5 always uses the supplied zone.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>country_code_alpha_iso_2</strong> (<em>str</em><em> | </em><em>None</em>) – the alpha iso 2 country name.</p></li>
+<li><p><strong>country_code_alpha_iso_2</strong> (<em>str</em><em> | </em><em>None</em>) – the alpha iso 2 country code or Electricity Maps zone, required for v5.</p></li>
 <li><p><strong>co2signal_api_key</strong> (<em>str</em><em> | </em><em>None</em>) – api key for fetching CO2 Signal API or Electricity Maps API.</p></li>
 <li><p><strong>co2signal_url</strong> (<em>str</em><em> | </em><em>None</em>) – api url for fetching the carbon intensity API endpoint.</p></li>
 <li><p><strong>emission_factor_type</strong> (<em>str</em><em> | </em><em>None</em>) – the emission factor type (lifecycle or direct) for Electricity Maps API.</p></li>
