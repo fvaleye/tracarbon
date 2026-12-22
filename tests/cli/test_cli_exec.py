@@ -46,6 +46,16 @@ def test_exec_runs_the_command_as_given_and_exits_with_its_status(measured_host,
     assert "memory: unavailable" in result.output
 
 
+def test_exec_measures_every_second_despite_a_longer_configured_interval(measured_host, monkeypatch, tmp_path):
+    monkeypatch.setenv("TRACARBON_INTERVAL_IN_SECONDS", "60")
+    report = tmp_path / "report.json"
+
+    _exec_python("import time; time.sleep(1.5)", options=("--output", str(report)))
+
+    host_energy = json.loads(report.read_text())["metric_report"]["energy_consumption_host"]
+    assert host_energy["average_interval_in_seconds"] < 1.5
+
+
 @pytest.mark.parametrize(
     ("command", "status"),
     [(["tracarbon-missing-command"], 127), ([__file__], 126)],
