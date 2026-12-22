@@ -255,12 +255,11 @@ class Country(Location):
                     data_center_provider=provider_display_name.lower(),
                     data_center_region=cloud_provider.region_name,
                 )
-            if isinstance(cloud_provider, AWS):
-                return AWSLocation(region_name=cloud_provider.region_name)
-            if isinstance(cloud_provider, GCP):
-                return GCPLocation(region_name=cloud_provider.region_name)
-            if isinstance(cloud_provider, Azure):
-                return AzureLocation(region_name=cloud_provider.region_name)
+            locations: dict[type, type[CloudLocation]] = {AWS: AWSLocation, GCP: GCPLocation, Azure: AzureLocation}
+            try:
+                return locations[type(cloud_provider)](region_name=cloud_provider.region_name)
+            except CloudProviderRegionIsMissing as exception:
+                logger.warning(f"{exception} Using the country instead.")
 
         country_code_alpha_iso_2 = country_code_alpha_iso_2 or cls.get_current_country()
         if source != CarbonIntensitySource.FILE:

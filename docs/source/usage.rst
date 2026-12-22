@@ -85,7 +85,7 @@ Choose a country explicitly to avoid the IP geolocation request:
    TRACARBON_CO2SIGNAL_API_KEY= tracarbon run --country-code-alpha-iso-2 fr
 
 The empty environment variable overrides a key in ``.env``. Cloud-provider
-detection still runs; a detected cloud region takes precedence over the country.
+detection still runs. A region in the bundled data takes precedence over the country.
 In Python, select the bundled country directly:
 
 .. code-block:: python
@@ -139,7 +139,8 @@ The CLI exits with a nonzero status. An invalid API key does not trigger a
 switch to bundled data.
 
 On AWS, GCP, and Azure, an Electricity Maps API key makes Tracarbon query v4 by
-provider and region. Otherwise it uses bundled regional data.
+provider and region. Otherwise it uses bundled regional data, or the country if
+the region is not listed.
 
 Application logging
 ===================
