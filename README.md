@@ -36,6 +36,8 @@ pip install 'tracarbon[datadog,prometheus,kubernetes]'
 tracarbon run
 ```
 
+Press `Ctrl+C` to stop and print the totals per component.
+
 Measure your machine's energy and carbon while a command runs:
 
 ```sh

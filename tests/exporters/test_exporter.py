@@ -137,6 +137,19 @@ def test_exporter_start_raises_when_its_first_collection_fails(tmp_path, exporte
         exporter.stop()
 
 
+def test_exporter_logs_the_other_failures_of_its_final_collection(mocker, caplog):
+    mocker.patch.object(
+        StdoutExporter, "launch", side_effect=[None, None, OSError("first failure"), OSError("second failure")]
+    )
+    exporter = StdoutExporter(metric_generators=[MetricGenerator(metrics=[]), MetricGenerator(metrics=[])])
+    exporter.start(interval_in_seconds=60)
+
+    with pytest.raises(OSError, match="first failure"):
+        exporter.finish()
+
+    assert "second failure" in caplog.text
+
+
 def test_exporter_keeps_collecting_after_a_failed_periodic_cycle(tmp_path, caplog, instant_timer):
     collected_after_the_failure = Event()
     readings = []

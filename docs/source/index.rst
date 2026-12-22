@@ -17,7 +17,7 @@ Install Tracarbon and start tracking:
    pip install tracarbon
    tracarbon run
 
-Press ``Ctrl+C`` to stop and print the report. No API key is required.
+Press ``Ctrl+C`` to stop and print the totals. No API key is required.
 See :doc:`installation` for optional exporters.
 
 See :doc:`usage` to measure a command, use the Python API, configure carbon

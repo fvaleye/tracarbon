@@ -58,7 +58,10 @@ def get_exporter(
         tracarbon_builder = TracarbonBuilder()
     exporters = list_exporters(displayed=False)
     if exporter_name not in exporters:
-        raise ValueError(f"This exporter is not available in the list: {exporters}")
+        raise ValueError(
+            f"This exporter is not available in the list: {exporters}. "
+            "Datadog and Prometheus need their extra: pip install 'tracarbon[datadog,prometheus]'"
+        )
 
     try:
         selected_exporter = next(cls for cls in Exporter.__subclasses__() if cls.get_name() == exporter_name)
@@ -86,7 +89,7 @@ def add_containers_generator(location: Country) -> List[MetricGenerator]:
             CarbonEmissionKubernetesGenerator(location=location),
         ]
     else:
-        raise ImportError("kubernetes optional dependency is not installed")
+        raise ImportError("Containers need the Kubernetes extra: pip install 'tracarbon[kubernetes]'")
 
 
 def build_tracarbon(
@@ -150,8 +153,6 @@ def run_metrics(
     :param pids: the processes to attribute CPU energy and carbon emissions to
     :return:
     """
-    tracarbon = None
-    collection_failed = False
     try:
         tracarbon = build_tracarbon(
             exporter_name=exporter_name,
@@ -160,32 +161,20 @@ def run_metrics(
             containers=containers,
             pids=pids,
         )
-        logger.info("Tracarbon CLI started.")
-        with tracarbon, contextlib.suppress(KeyboardInterrupt):
-            while running:
-                time.sleep(tracarbon.configuration.interval_in_seconds)
-    except KeyboardInterrupt:
-        if tracarbon is None:
-            raise
-    except Exception as e:
-        logger.exception(f"Error in Tracarbon execution: {e}")
-        collection_failed = True
+        tracarbon.start()
+    except Exception as exception:
+        logger.error(f"Tracarbon could not start: {type(exception).__name__}: {exception}")
+        logger.opt(exception=exception).debug("Start-up traceback")
+        raise typer.Exit(code=1) from exception
 
-    if tracarbon:
-        if containers and not any("_kubernetes_" in metric_name for metric_name in tracarbon.report.metric_report):
-            logger.warning("No Kubernetes container metrics were collected.")
-        total_co2g = tracarbon.report.total_co2g
-        if total_co2g is None:
-            logger.warning("Tracarbon CLI exited. Total CO2 emitted: unavailable")
-            gpu_carbon = tracarbon.report.metric_report.get("carbon_emission_gpu")
-            if gpu_carbon is not None:
-                logger.info(f"GPU CO2 emitted: {gpu_carbon.total:.4f}g")
-        else:
-            logger.info(f"Tracarbon CLI exited. Total CO2 emitted: {total_co2g:.4f}g")
-        logger.info(f"Tracarbon report: {tracarbon.report}")
-    else:
-        logger.info("Tracarbon CLI exited with errors during initialization.")
-    if tracarbon is None or collection_failed:
+    with contextlib.suppress(KeyboardInterrupt):
+        logger.info("Tracarbon CLI started.")
+        while running:
+            time.sleep(tracarbon.configuration.interval_in_seconds)
+    final_reading_succeeded = _finish_measurement(tracarbon, report_file=None)
+    if containers and not any("_kubernetes_" in metric_name for metric_name in tracarbon.report.metric_report):
+        logger.warning("No Kubernetes container metrics were collected.")
+    if not final_reading_succeeded:
         raise typer.Exit(code=1)
 
 
@@ -263,11 +252,14 @@ def _summary(report: TracarbonReport) -> str:
     """
     seconds = (report.end_time - report.start_time).total_seconds() if report.start_time and report.end_time else 0.0
     lines = [f"Tracarbon measured {seconds:.1f} s:"]
-    for usage_type in UsageType:
-        energy = report.metric_report.get(f"energy_consumption_{usage_type.value}")
-        carbon = report.metric_report.get(f"carbon_emission_{usage_type.value}")
+    components = [usage_type.value for usage_type in UsageType]
+    if report.process_co2g is not None:
+        components.append("process_cpu")
+    for component in components:
+        energy = report.metric_report.get(f"energy_consumption_{component}")
+        carbon = report.metric_report.get(f"carbon_emission_{component}")
         reading = f"{energy.total:.6f} Wh, {carbon.total:.6f} g CO2e" if energy and carbon else "unavailable"
-        lines.append(f"  {usage_type.value}: {reading}")
+        lines.append(f"  {component}: {reading}")
     return "\n".join(lines)
 
 
@@ -280,7 +272,8 @@ def _finish_measurement(tracarbon: Tracarbon, report_file: TextIO | None) -> boo
     :return: whether the final reading succeeded
     """
     try:
-        tracarbon.stop()
+        with contextlib.suppress(KeyboardInterrupt):
+            tracarbon.stop()
         final_reading_succeeded = True
     except Exception:
         logger.exception("Tracarbon could not take its final reading.")
@@ -290,6 +283,7 @@ def _finish_measurement(tracarbon: Tracarbon, report_file: TextIO | None) -> boo
             report_file.write(
                 tracarbon.report.model_dump_json(indent=2, exclude={"metric_report": {"__all__": {"metric"}}}) + "\n"
             )
+    logger.debug(f"Tracarbon report: {tracarbon.report}")
     typer.echo(_summary(tracarbon.report), err=True)
     return final_reading_succeeded
 
@@ -321,7 +315,8 @@ def exec_command(
     except Exception as exception:
         if tracarbon is not None:
             tracarbon.exporter.stop()
-        logger.error(f"Tracarbon could not start, so the command did not run: {exception}")
+        logger.error(f"Tracarbon could not start, so the command did not run: {type(exception).__name__}: {exception}")
+        logger.opt(exception=exception).debug("Start-up traceback")
         raise typer.Exit(code=1) from exception
 
     previous_handlers = {signum: signal.getsignal(signum) for signum in [*_SIGNALS_LEFT_TO_THE_COMMAND, signal.SIGTERM]}
@@ -338,7 +333,10 @@ def exec_command(
 
 
 def main() -> None:
-    logger_configuration(level=TracarbonConfiguration().log_level)
+    try:
+        logger_configuration(level=TracarbonConfiguration().log_level)
+    except ValueError as exception:
+        raise SystemExit(f"Invalid TRACARBON_* setting: {exception}") from exception
     app()
 
 
