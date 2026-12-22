@@ -466,7 +466,6 @@ class AWSEC2EnergyConsumption(EnergyConsumption):
                         return
             raise AWSSensorException(f"The AWS instance type [{instance_type}] is missing from the aws instances file.")
         except Exception as exception:
-            logger.exception("Error in the AWSSensor")
             raise AWSSensorException(exception) from exception
 
     @staticmethod
@@ -562,7 +561,6 @@ class CloudEnergyConsumption(EnergyConsumption):
         except exception_class:
             raise
         except Exception as exception:
-            logger.exception(f"Error in the {provider_name}Sensor")
             raise exception_class(exception) from exception
 
     async def get_energy_usage(self) -> EnergyUsage:

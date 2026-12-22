@@ -1,6 +1,8 @@
+import asyncio
 from abc import ABC
 from abc import abstractmethod
 from enum import Enum
+from urllib.parse import urlparse
 
 import orjson
 from pydantic import BaseModel
@@ -67,13 +69,16 @@ class Location(ABC, BaseModel):
         import aiohttp
 
         headers = {name: _HiddenInRepr(value) for name, value in (headers or {}).items()}
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_IN_SECONDS)) as session:
-            async with session.get(url, headers=headers) as response:
+        timeout = aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_IN_SECONDS)
+        try:
+            async with aiohttp.ClientSession(timeout=timeout) as session, session.get(url, headers=headers) as response:
                 response.raise_for_status()
                 data = orjson.loads(await response.text())
                 if not isinstance(data, dict):
                     raise ValueError("Expected a JSON object in the carbon intensity response.")
                 return data
+        except asyncio.TimeoutError as exception:
+            raise asyncio.TimeoutError(f"{urlparse(url).hostname} did not answer in time") from exception
 
     @abstractmethod
     async def get_latest_co2g_kwh(self) -> float:

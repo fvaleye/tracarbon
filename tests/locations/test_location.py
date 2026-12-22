@@ -27,7 +27,7 @@ async def test_request_times_out(monkeypatch):
 
     monkeypatch.setattr(location, "REQUEST_TIMEOUT_IN_SECONDS", 0.05)
     async with RawTestServer(answer_late) as server:
-        with pytest.raises(asyncio.TimeoutError):
+        with pytest.raises(asyncio.TimeoutError, match="127.0.0.1"):
             await Location.request(str(server.make_url("/")))
 
 
