@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.17.0](https://github.com/fvaleye/tracarbon/compare/v0.16.0...v0.17.0) (2026-12-23)
+
+
+### Features
+
+* **cli:** print run totals and explain failed starts ([29f09fb](https://github.com/fvaleye/tracarbon/commit/29f09fb9d2e22e80ce7a6151109e3dc077d4ad04))
+
+
+### Bug Fixes
+
+* **cli:** sample every second in tracarbon exec ([4afa9e2](https://github.com/fvaleye/tracarbon/commit/4afa9e29deaee1e0abd519e5c8fd94761c86f694))
+* report an unreadable AWS GPU as unavailable ([9b53f49](https://github.com/fvaleye/tracarbon/commit/9b53f49903bd99709b4c103a993ed25d5b48f9c1))
+* use the country when a cloud region is not listed ([805035a](https://github.com/fvaleye/tracarbon/commit/805035a8d43443ff7e6176b6c921fb3c58209b4a))
+
+
+### Dependencies
+
+* **deps:** Bump googleapis/release-please-action from 5.0.2 to 5.0.4 ([2138c9c](https://github.com/fvaleye/tracarbon/commit/2138c9c48625325b8a217ac2c1df2a49e07d8ee8))
+* **deps:** Bump the python group with 11 updates ([4007f83](https://github.com/fvaleye/tracarbon/commit/4007f83d6151d6dfeeaae38635abab4c64b5eb1d))
+
 ## [0.16.0](https://github.com/fvaleye/tracarbon/compare/v0.15.8...v0.16.0) (2026-12-17)
 
 
