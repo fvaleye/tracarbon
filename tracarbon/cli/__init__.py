@@ -301,7 +301,8 @@ def exec_command(
     """
     Measure your machine's energy and carbon while a command runs.
     """
-    configuration = TracarbonConfiguration(interval_in_seconds=1, log_level="WARNING")
+    configuration = TracarbonConfiguration(log_level="WARNING")
+    configuration.interval_in_seconds = 1
     logger_configuration(level=configuration.log_level)
     tracarbon: Tracarbon | None = None
     try:
