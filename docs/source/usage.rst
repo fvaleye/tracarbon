@@ -14,7 +14,8 @@ Start tracking:
 
    tracarbon run
 
-Press ``Ctrl+C`` to stop. No API key is required.
+Press ``Ctrl+C`` to stop and print the totals per component. No API key is required.
+On Linux, only root can read the CPU energy by default: use ``sudo "$(which tracarbon)" run``.
 
 Measure your machine's energy and carbon while a command runs:
 
@@ -148,6 +149,7 @@ Python applications configure their own
 Creating ``TracarbonConfiguration`` leaves those handlers unchanged.
 
 The CLI configures its own handler with local variables hidden in tracebacks.
+Set ``TRACARBON_LOG_LEVEL=DEBUG`` to see the traceback of a failed start.
 For application handlers, set ``LOGURU_DIAGNOSE=False`` before starting Python
 or pass ``diagnose=False`` to ``logger.add()``.
 
@@ -212,6 +214,8 @@ Measure the CPU energy and carbon emissions of a process and its descendants:
 .. code-block:: console
 
    tracarbon run --pid 1234 --pid 5678
+
+The totals include them as ``process_cpu``. Selecting a process and its parent counts it twice.
 
 In Python, track the current process with any exporter:
 

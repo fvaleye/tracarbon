@@ -36,6 +36,8 @@ pip install 'tracarbon[datadog,prometheus,kubernetes]'
 tracarbon run
 ```
 
+Press `Ctrl+C` to stop and print the totals per component.
+
 Measure your machine's energy and carbon while a command runs:
 
 ```sh
@@ -65,14 +67,14 @@ print(report.total_co2g)
 ### Carbon intensity API
 
 For the latest electricity carbon intensity, get an [Electricity Maps API key](https://app.electricitymaps.com/developer-hub/api/reference) and set `TRACARBON_CO2SIGNAL_API_KEY` in your environment or `.env` file, or pass `co2signal_api_key` to `TracarbonConfiguration`.
-Without a key, Tracarbon uses bundled data for [supported countries](tracarbon/locations/data/co2-emission-intensity.json) and cloud regions.
+Without a key, Tracarbon uses bundled data for [supported countries](https://github.com/fvaleye/tracarbon/blob/main/tracarbon/locations/data/co2-emission-intensity.json) and cloud regions.
 To use the bundled country data without IP geolocation, choose the country explicitly:
 
 ```sh
 TRACARBON_CO2SIGNAL_API_KEY= tracarbon run --country-code-alpha-iso-2 fr
 ```
 
-See [file and API configuration](docs/source/usage.rst#carbon-intensity) for Python examples, refresh intervals, and API failure behavior.
+See [file and API configuration](https://fvaleye.github.io/tracarbon/documentation/usage.html#carbon-intensity) for Python examples, refresh intervals, and API failure behavior.
 
 ### Prometheus with Kubernetes containers
 
@@ -80,7 +82,7 @@ See [file and API configuration](docs/source/usage.rst#carbon-intensity) for Pyt
 tracarbon run --exporter-name Prometheus --containers
 ```
 
-See the [Prometheus metric reference](docs/source/usage.rst#export-metrics) for metric names, labels, and units.
+See the [Prometheus metric reference](https://fvaleye.github.io/tracarbon/documentation/usage.html#export-metrics) for metric names, labels, and units.
 
 When running in Kubernetes, deploy Tracarbon per node and set `NODE_NAME` from `spec.nodeName` with the Downward API so container metrics are scoped to the measured node.
 
@@ -99,7 +101,7 @@ with TracarbonBuilder().with_processes().build() as tracker:
 print(tracker.report.process_co2g)
 ```
 
-Each process and its descendants get their share of the host CPU energy and carbon emissions. See [process metrics](docs/source/usage.rst#processes).
+Each process and its descendants get their share of the host CPU energy and carbon emissions. See [process metrics](https://fvaleye.github.io/tracarbon/documentation/usage.html#processes).
 
 ## 🔌 Supported devices
 
@@ -137,26 +139,26 @@ Each process and its descendants get their share of the host CPU energy and carb
 | Prometheus | Expose an HTTP endpoint for Prometheus to scrape. |
 | Datadog | Send the metrics to Datadog. |
 
-See [exporter examples](docs/source/usage.rst#export-metrics) for JSON files, JSON Lines, and Prometheus scraping.
+See [exporter examples](https://fvaleye.github.io/tracarbon/documentation/usage.html#export-metrics) for JSON files, JSON Lines, and Prometheus scraping.
 
 ## 🗺️ Locations
 
 | Location | Description and source |
 | --- | --- |
 | Worldwide | Get the latest co2g/kwh in near real-time using the CO2Signal or ElectricityMaps APIs. See [here](https://app.electricitymaps.com/developer-hub/api/reference) for available Electricity Maps query modes.<br><br>[CO2Signal API](https://www.co2signal.com) or [ElectricityMaps](https://app.electricitymaps.com/developer-hub/api/reference) |
-| Supported countries | Latest yearly lifecycle carbon intensity of electricity for 200+ countries in the [bundled dataset](tracarbon/locations/data/co2-emission-intensity.json), used without an API key.<br><br>[Ember](https://ember-energy.org/data/yearly-electricity-data/) via [Our World in Data](https://ourworldindata.org/grapher/carbon-intensity-electricity), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Supported countries | Latest yearly lifecycle carbon intensity of electricity for 200+ countries in the [bundled dataset](https://github.com/fvaleye/tracarbon/blob/main/tracarbon/locations/data/co2-emission-intensity.json), used without an API key.<br><br>[Ember](https://ember-energy.org/data/yearly-electricity-data/) via [Our World in Data](https://ourworldindata.org/grapher/carbon-intensity-electricity), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | AWS | Static file of the AWS Grid emissions factors.<br><br>[cloud-carbon-coefficients](https://github.com/cloud-carbon-footprint/cloud-carbon-coefficients/blob/main/data/grid-emissions-factors-aws.csv) |
 | GCP | Static file of the GCP Grid emissions factors (2025 yearly data).<br><br>[GoogleCloudPlatform/region-carbon-info](https://github.com/GoogleCloudPlatform/region-carbon-info/blob/main/data/yearly/2025.csv) |
 | Azure | Static file of the Azure Grid emissions factors.<br><br>[cloud-carbon-coefficients](https://github.com/cloud-carbon-footprint/cloud-carbon-coefficients/blob/main/data/grid-emissions-factors-azure.csv) |
 
 ## ⚙️ Configuration
 
-Set the variables below in your environment or a `.env` file. See [configuration details](docs/source/usage.rst#configuration).
+Set the variables below in your environment or a `.env` file. See [configuration details](https://fvaleye.github.io/tracarbon/documentation/usage.html#configuration).
 
 | Parameter | Description |
 | --- | --- |
 | `TRACARBON_CO2SIGNAL_API_KEY` | The [Electricity Maps](https://app.electricitymaps.com/developer-hub/api/reference) API key. The variable keeps its CO2Signal name for compatibility. |
-| `TRACARBON_CO2SIGNAL_URL` | The carbon intensity endpoint. Defaults to `https://api.electricitymaps.com/v4/carbon-intensity/latest`. For v5, see [Live API](docs/source/usage.rst#live-api). |
+| `TRACARBON_CO2SIGNAL_URL` | The carbon intensity endpoint. Defaults to `https://api.electricitymaps.com/v4/carbon-intensity/latest`. For v5, see [Live API](https://fvaleye.github.io/tracarbon/documentation/usage.html#live-api). |
 | `TRACARBON_EMISSION_FACTOR_TYPE` | The Electricity Maps emission factor: `lifecycle` (default) or `direct`. |
 | `TRACARBON_METRIC_PREFIX_NAME` | Metric name prefix. Defaults to `tracarbon`. |
 | `TRACARBON_INTERVAL_IN_SECONDS` | Positive measurement interval in seconds. Defaults to `60`. |

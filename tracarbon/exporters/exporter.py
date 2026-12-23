@@ -215,6 +215,7 @@ class Exporter(BaseModel, metaclass=ABCMeta):
     _run_lock: RLock = PrivateAttr(default_factory=RLock)
     _collection_thread: Thread | None = PrivateAttr(default=None)
     _final_collection_pending: bool = PrivateAttr(default=False)
+    _starting: bool = PrivateAttr(default=False)
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -256,6 +257,7 @@ class Exporter(BaseModel, metaclass=ABCMeta):
                     if stop_event.is_set():
                         return
                     self._collection_thread = current_thread()
+                    self._starting = not scheduled
                     try:
                         asyncio.run(self._launch_all())
                     except Exception:
@@ -264,6 +266,7 @@ class Exporter(BaseModel, metaclass=ABCMeta):
                         logger.exception(f"The {self.get_name()} exporter failed to collect the metrics.")
                     finally:
                         self._collection_thread = None
+                        self._starting = False
                     if not stop_event.is_set():
                         timer = Timer(interval_in_seconds, _run, [True])
                         timer.daemon = True
@@ -333,7 +336,7 @@ class Exporter(BaseModel, metaclass=ABCMeta):
                 except Exception as failure:
                     if first_failure is None:
                         first_failure = failure
-                    else:
+                    elif not self._starting:
                         logger.exception(
                             f"The {self.get_name()} exporter failed to collect the {type(metric_generator).__name__} "
                             "metrics."

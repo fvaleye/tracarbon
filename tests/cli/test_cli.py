@@ -1,3 +1,4 @@
+import logging
 import os
 import subprocess
 
@@ -15,6 +16,7 @@ from tracarbon import Kubernetes
 from tracarbon import MacEnergyConsumption
 from tracarbon.cli import app
 from tracarbon.cli import get_exporter
+from tracarbon.cli import main
 from tracarbon.cli import run_metrics
 from tracarbon.exporters import DatadogExporter
 from tracarbon.exporters import StdoutExporter
@@ -43,22 +45,21 @@ def test_get_exporter_by_name_should_raise_error():
     assert "This exporter is not available in the list:" in exception.value.args[0]
 
 
-def test_run_metrics_reports_gpu_carbon_when_host_measurement_is_unavailable(mocker, caplog):
-    mocker.patch.object(Country, "get_location", return_value=Country.from_file("fr"))
+def test_run_metrics_reports_gpu_carbon_when_host_measurement_is_unavailable(mocker, capsys):
+    mocker.patch.object(Country, "get_location", return_value=Country(name="fr", co2g_kwh=50.0))
     mocker.patch.object(EnergyConsumption, "from_platform", return_value=WindowsEnergyConsumption())
     mocker.patch.object(NvidiaGPU, "get_gpu_power_usage", return_value=50.0)
     clock = mocker.patch("tracarbon.emissions.carbon_emissions.time")
     clock.monotonic.side_effect = [0.0, 1.0]
     run_metrics(exporter_name="Stdout", running=False)
 
-    assert "carbon_emission_gpu" in caplog.text
-    assert "Total CO2 emitted: unavailable" in caplog.text
-    assert "GPU CO2 emitted: 0.0006g" in caplog.text
-    assert "end_time=None" not in caplog.text
+    totals = capsys.readouterr().err
+    assert "host: unavailable" in totals
+    assert "0.000694 g CO2e" in totals
 
 
 @pytest.mark.darwin
-def test_run_metrics_should_be_ok(mocker, monkeypatch, caplog):
+def test_run_metrics_should_be_ok(mocker, monkeypatch, caplog, capsys):
     monkeypatch.setenv("TRACARBON_METRIC_PREFIX_NAME", "test")
     exporter = "Stdout"
     mocker.patch.object(
@@ -81,7 +82,7 @@ def test_run_metrics_should_be_ok(mocker, monkeypatch, caplog):
 
     assert "Metric name[test.carbon_emission_host]" in caplog.text
     assert "Metric name[test.energy_consumption_host]" in caplog.text
-    assert "Total CO2 emitted:" in caplog.text
+    assert "0.040000 g CO2e" in capsys.readouterr().err
     assert "units:co2g" in caplog.text
     assert "units:watts" in caplog.text
 
@@ -105,26 +106,34 @@ def test_run_metrics_should_be_ok(mocker, monkeypatch, caplog):
     assert "Metric name[test.energy_consumption_kubernetes_total]" in caplog.text
     assert "units:co2mg" in caplog.text
     assert "units:milliwatts" in caplog.text
-    assert "start_time" in caplog.text
-    assert "end_time" in caplog.text
-    assert "Report" in caplog.text
 
 
-@pytest.mark.darwin
-def test_run_metrics_reports_an_unavailable_total_when_carbon_measurement_fails(mocker, caplog):
-    mocker.patch.object(
-        Country,
-        "get_location",
-        return_value=Country(name="fr", co2g_kwh=50.0),
-    )
-    mocker.patch.object(MacEnergyConsumption, "get_energy_usage", return_value=EnergyUsage(host_energy_usage=60.0))
-    mocker.patch.object(CarbonEmission, "get_co2_usage", side_effect=RuntimeError("measurement failed"))
+def test_run_metrics_explains_a_failed_start_once_without_a_traceback(mocker, caplog):
+    def fail_to_read():
+        raise OSError("sensor unavailable")
 
-    with pytest.raises(Exit) as error:
+    mocker.patch.object(Country, "get_location", return_value=Country(name="fr", co2g_kwh=50.0))
+    mocker.patch.object(EnergyConsumption, "from_platform", return_value=WindowsEnergyConsumption())
+    mocker.patch.object(WindowsEnergyConsumption, "get_energy_usage", side_effect=fail_to_read)
+
+    with pytest.raises(Exit) as failed_start:
         run_metrics(exporter_name="Stdout", running=False)
 
-    assert error.value.exit_code == 1
-    assert "Total CO2 emitted: unavailable" in caplog.text
+    [error] = [record for record in caplog.records if record.levelno >= logging.ERROR]
+    assert failed_start.value.exit_code == 1
+    assert "OSError: sensor unavailable" in error.getMessage()
+    assert error.exc_info is None
+    assert "Traceback" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"), [("TRACARBON_LOG_LEVEL", "info"), ("TRACARBON_INTERVAL_IN_SECONDS", "0")]
+)
+def test_main_explains_an_invalid_setting_without_a_traceback(monkeypatch, variable, value):
+    monkeypatch.setenv(variable, value)
+
+    with pytest.raises(SystemExit, match="Invalid TRACARBON_"):
+        main()
 
 
 @pytest.mark.darwin
@@ -167,6 +176,7 @@ def test_run_attributes_cpu_energy_and_carbon_to_the_selected_processes(mocker, 
     assert result.exit_code == 0
     assert f"energy_consumption_process_cpu], value[10.0], tags['pid:{pid}'" in caplog.text
     assert f"carbon_emission_process_cpu], value[0.005], tags['pid:{pid}'" in caplog.text
+    assert "0.010000 g CO2e" in result.output
 
 
 def test_cli_respects_log_level(run_python):
