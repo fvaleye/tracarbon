@@ -494,10 +494,10 @@ class AWSEC2EnergyConsumption(EnergyConsumption):
 
         gpu_watts = 0.0
         if self.has_gpu:
-            gpu_watts = HardwareInfo.get_gpu_power_usage()
+            gpu_watts = GPUInfo.get_gpu_power_usage_or_none()
             logger.debug(f"GPU: {gpu_watts}W")
 
-        total_watts = cpu_watts + memory_watts + gpu_watts + self.delta_full_machine
+        total_watts = cpu_watts + memory_watts + (gpu_watts or 0.0) + self.delta_full_machine
         logger.debug(f"Total including the delta of the full machine: {total_watts}W")
         return EnergyUsage(
             host_energy_usage=total_watts,
