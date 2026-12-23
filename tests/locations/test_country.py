@@ -457,6 +457,30 @@ def test_get_location_uses_electricity_maps_data_center_for_cloud(
     assert country.data_center_region == cloud_provider.region_name
 
 
+@pytest.mark.parametrize(
+    ("cloud_provider", "name"),
+    [
+        (AWS(region_name="eu-west-1", instance_type="m5.large"), "AWS(eu-west-1)"),
+        (GCP(region_name="europe-west1", instance_type="n2-standard-4"), "GCP(europe-west1)"),
+    ],
+)
+def test_get_location_prefers_a_listed_cloud_region_to_the_country(mocker, cloud_provider, name):
+    mocker.patch.object(CloudProviders, "auto_detect", return_value=cloud_provider)
+
+    assert Country.get_location(country_code_alpha_iso_2="fr").name == name
+
+
+def test_get_location_uses_the_country_when_the_cloud_region_is_not_listed(mocker, caplog):
+    mocker.patch.object(
+        CloudProviders, "auto_detect", return_value=AWS(region_name="eu-nowhere-1", instance_type="m5.large")
+    )
+
+    country = Country.get_location(country_code_alpha_iso_2="fr")
+
+    assert country.name == "fr"
+    assert "eu-nowhere-1" in caplog.text
+
+
 def test_get_location_detects_co2signal_api():
     country = Country.get_location(
         co2signal_api_key="API_KEY",
