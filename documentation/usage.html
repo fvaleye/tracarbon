@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Usage &#8212; tracarbon 0.16.0 documentation</title>
+    <title>Usage &#8212; tracarbon 0.17.0 documentation</title>
   
   
   
@@ -37,7 +37,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=7de89ed4"></script>
+    <script src="_static/documentation_options.js?v=0c3dd48d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'usage';</script>
@@ -51,7 +51,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.16.0" />
+  <meta name="docsearch:version" content="0.17.0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -123,8 +123,8 @@
       
     
     
-    <img src="_static/logo.svg" class="logo__image only-light" alt="tracarbon 0.16.0 documentation - Home"/>
-    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="tracarbon 0.16.0 documentation - Home"/>
+    <img src="_static/logo.svg" class="logo__image only-light" alt="tracarbon 0.17.0 documentation - Home"/>
+    <img src="_static/logo-dark.svg" class="logo__image only-dark pst-js-only" alt="tracarbon 0.17.0 documentation - Home"/>
   
   
 </a></div>
@@ -411,7 +411,8 @@ to measure a workload.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">tracarbon run</span>
 </pre></div>
 </div>
-<p>Press <code class="docutils literal notranslate"><span class="pre">Ctrl+C</span></code> to stop. No API key is required.</p>
+<p>Press <code class="docutils literal notranslate"><span class="pre">Ctrl+C</span></code> to stop and print the totals per component. No API key is required.
+On Linux, only root can read the CPU energy by default: use <code class="docutils literal notranslate"><span class="pre">sudo</span> <span class="pre">&quot;$(which</span> <span class="pre">tracarbon)&quot;</span> <span class="pre">run</span></code>.</p>
 <p>Measure your machine’s energy and carbon while a command runs:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">tracarbon exec -- python generate.py</span>
 </pre></div>
@@ -466,7 +467,7 @@ Choose a country explicitly to avoid the IP geolocation request:</p>
 </pre></div>
 </div>
 <p>The empty environment variable overrides a key in <code class="docutils literal notranslate"><span class="pre">.env</span></code>. Cloud-provider
-detection still runs; a detected cloud region takes precedence over the country.
+detection still runs. A region in the bundled data takes precedence over the country.
 In Python, select the bundled country directly:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 
@@ -510,7 +511,8 @@ and API key, sets <code class="docutils literal notranslate"><span class="pre">l
 The CLI exits with a nonzero status. An invalid API key does not trigger a
 switch to bundled data.</p>
 <p>On AWS, GCP, and Azure, an Electricity Maps API key makes Tracarbon query v4 by
-provider and region. Otherwise it uses bundled regional data.</p>
+provider and region. Otherwise it uses bundled regional data, or the country if
+the region is not listed.</p>
 </section>
 </section>
 <section id="application-logging">
@@ -519,6 +521,7 @@ provider and region. Otherwise it uses bundled regional data.</p>
 <a class="reference external" href="https://loguru.readthedocs.io/en/stable/resources/recipes.html#configuring-loguru-to-be-used-by-a-library-or-an-application">Loguru handlers</a>.
 Creating <code class="docutils literal notranslate"><span class="pre">TracarbonConfiguration</span></code> leaves those handlers unchanged.</p>
 <p>The CLI configures its own handler with local variables hidden in tracebacks.
+Set <code class="docutils literal notranslate"><span class="pre">TRACARBON_LOG_LEVEL=DEBUG</span></code> to see the traceback of a failed start.
 For application handlers, set <code class="docutils literal notranslate"><span class="pre">LOGURU_DIAGNOSE=False</span></code> before starting Python
 or pass <code class="docutils literal notranslate"><span class="pre">diagnose=False</span></code> to <code class="docutils literal notranslate"><span class="pre">logger.add()</span></code>.</p>
 <p>Tracarbon logs through Loguru, which ignores <code class="docutils literal notranslate"><span class="pre">logging</span></code> configuration. To route
@@ -573,6 +576,7 @@ recipe. Set a <code class="docutils literal notranslate"><span class="pre">level
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">tracarbon run --pid 1234 --pid 5678</span>
 </pre></div>
 </div>
+<p>The totals include them as <code class="docutils literal notranslate"><span class="pre">process_cpu</span></code>. Selecting a process and its parent counts it twice.</p>
 <p>In Python, track the current process with any exporter:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 

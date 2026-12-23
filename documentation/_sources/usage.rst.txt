@@ -14,7 +14,8 @@ Start tracking:
 
    tracarbon run
 
-Press ``Ctrl+C`` to stop. No API key is required.
+Press ``Ctrl+C`` to stop and print the totals per component. No API key is required.
+On Linux, only root can read the CPU energy by default: use ``sudo "$(which tracarbon)" run``.
 
 Measure your machine's energy and carbon while a command runs:
 
@@ -84,7 +85,7 @@ Choose a country explicitly to avoid the IP geolocation request:
    TRACARBON_CO2SIGNAL_API_KEY= tracarbon run --country-code-alpha-iso-2 fr
 
 The empty environment variable overrides a key in ``.env``. Cloud-provider
-detection still runs; a detected cloud region takes precedence over the country.
+detection still runs. A region in the bundled data takes precedence over the country.
 In Python, select the bundled country directly:
 
 .. code-block:: python
@@ -138,7 +139,8 @@ The CLI exits with a nonzero status. An invalid API key does not trigger a
 switch to bundled data.
 
 On AWS, GCP, and Azure, an Electricity Maps API key makes Tracarbon query v4 by
-provider and region. Otherwise it uses bundled regional data.
+provider and region. Otherwise it uses bundled regional data, or the country if
+the region is not listed.
 
 Application logging
 ===================
@@ -148,6 +150,7 @@ Python applications configure their own
 Creating ``TracarbonConfiguration`` leaves those handlers unchanged.
 
 The CLI configures its own handler with local variables hidden in tracebacks.
+Set ``TRACARBON_LOG_LEVEL=DEBUG`` to see the traceback of a failed start.
 For application handlers, set ``LOGURU_DIAGNOSE=False`` before starting Python
 or pass ``diagnose=False`` to ``logger.add()``.
 
@@ -212,6 +215,8 @@ Measure the CPU energy and carbon emissions of a process and its descendants:
 .. code-block:: console
 
    tracarbon run --pid 1234 --pid 5678
+
+The totals include them as ``process_cpu``. Selecting a process and its parent counts it twice.
 
 In Python, track the current process with any exporter:
 
