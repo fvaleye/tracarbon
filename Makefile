@@ -3,7 +3,7 @@
 .PHONY: init
 init: ## Sync the venv from uv.lock
 	$(info --- 🖥 Init dependencies ---)
-	@uv sync --all-extras --frozen
+	@uv sync --all-extras --locked
 
 .PHONY: format
 format: ## Format the code

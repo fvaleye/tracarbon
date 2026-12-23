@@ -169,7 +169,7 @@ async def test_aws_sensor_with_gpu_should_return_energy_consumption(mocker):
 
     mocker.patch.object(HardwareInfo, "get_cpu_usage_since", return_value=(50, None))
     gpu_power_usage = 1805.4
-    mocker.patch.object(HardwareInfo, "get_gpu_power_usage", return_value=gpu_power_usage)
+    mocker.patch.object(GPUInfo, "get_gpu_power_usage", return_value=gpu_power_usage)
     value_expected = (
         aws_ec2_sensor.cpu_at_50 + aws_ec2_sensor.memory_at_50 + aws_ec2_sensor.delta_full_machine + gpu_power_usage
     )
@@ -177,6 +177,14 @@ async def test_aws_sensor_with_gpu_should_return_energy_consumption(mocker):
     energy_usage = await aws_ec2_sensor.get_energy_usage()
 
     assert energy_usage.host_energy_usage == value_expected
+
+
+async def test_aws_sensor_does_not_report_an_unreadable_gpu_as_zero_watts(mocker):
+    mocker.patch.object(GPUInfo, "get_gpu_power_usage", return_value=0.0)
+
+    energy_usage = await AWSEC2EnergyConsumption(instance_type="p2.8xlarge").get_energy_usage()
+
+    assert energy_usage.gpu_energy_usage is None
 
 
 async def test_aws_sensor_without_gpu_should_return_energy_consumption(mocker):

@@ -16,7 +16,7 @@ from tracarbon.hardwares import WindowsEnergyConsumption
 
 @pytest.mark.darwin
 @pytest.mark.linux
-def test_run_writes_the_final_report_on_sigterm(mocker, caplog):
+def test_run_prints_the_totals_on_sigterm(mocker):
     mocker.patch.object(Country, "get_location", return_value=Country.from_file("fr"))
     mocker.patch.object(EnergyConsumption, "from_platform", return_value=WindowsEnergyConsumption())
     mocker.patch.object(WindowsEnergyConsumption, "get_energy_usage", return_value=EnergyUsage(gpu_energy_usage=10.0))
@@ -32,19 +32,20 @@ def test_run_writes_the_final_report_on_sigterm(mocker, caplog):
         signal.signal(signal.SIGTERM, previous_sigterm_handler)
 
     assert result.exit_code == 0
-    assert "Total CO2 emitted" in caplog.text
+    assert "Tracarbon measured" in result.output
 
 
 @pytest.mark.darwin
 @pytest.mark.linux
 @pytest.mark.parametrize("shutdown_signal", [signal.SIGINT, signal.SIGTERM])
-def test_run_exits_with_an_error_when_final_collection_fails(mocker, tmp_path, shutdown_signal):
+@pytest.mark.parametrize(("failure", "status"), [(OSError, 1), (KeyboardInterrupt, 0)], ids=["failed", "interrupted"])
+def test_run_prints_the_totals_without_its_final_reading(mocker, tmp_path, shutdown_signal, failure, status):
     readings = []
 
     async def sample() -> float:
         readings.append(1.0)
         if len(readings) > 1:
-            raise OSError("final collection failed")
+            raise failure
         return 1.0
 
     exporter = JSONExporter(
@@ -65,7 +66,8 @@ def test_run_exits_with_an_error_when_final_collection_fails(mocker, tmp_path, s
         signal.signal(signal.SIGTERM, previous_sigterm_handler)
 
     assert readings == [1.0, 1.0]
-    assert result.exit_code == 1
+    assert "Tracarbon measured" in result.output
+    assert result.exit_code == status
 
 
 def test_run_exits_with_an_error_when_initialization_fails(mocker):

@@ -106,6 +106,7 @@ def test_exec_does_not_run_the_command_when_measurement_cannot_start(measured_ho
     result = _exec_python(_MARK_THAT_IT_RAN, str(ran))
 
     assert result.exit_code == 1
+    assert "OSError: sensor unavailable" in result.output
     assert not ran.exists()
 
 

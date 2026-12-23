@@ -143,7 +143,6 @@ class RAPL(BaseModel):
                         )
                     )
         except Exception as exception:
-            logger.exception("The RAPL read encountered an issue.")
             raise HardwareRAPLException(exception) from exception
         logger.debug(f"The RAPL results: {rapl_results}.")
         return rapl_results

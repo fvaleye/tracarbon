@@ -156,7 +156,6 @@ class AMDRAPL(BaseModel):
                 )
 
         except Exception as exception:
-            logger.exception("AMD RAPL read encountered an issue")
             raise HardwareRAPLException(exception) from exception
 
         logger.debug(f"AMD RAPL results: {rapl_results}")
