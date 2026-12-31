@@ -39,8 +39,10 @@ from tracarbon.hardwares.gpu import NvidiaGPU
 from tracarbon.hardwares.hardware import HardwareInfo
 from tracarbon.hardwares.ioreport import IOReportEnergy
 from tracarbon.hardwares.rapl import RAPL
+from tracarbon.hardwares.windows_power import WindowsPowerInfo
 
 _MAX_PLAUSIBLE_MAC_POWER_IN_WATTS = 1_000
+_WINDOWS_FIRST_INTERVAL_SECONDS = 0.1
 
 __all__ = [
     "Sensor",
@@ -415,8 +417,53 @@ class LinuxEnergyConsumption(EnergyConsumption):
 
 class WindowsEnergyConsumption(EnergyConsumption):
     """
-    NVIDIA GPU power on Windows. CPU, memory and host power are unavailable.
+    Energy Consumption of a Windows device.
+
+    Processor power comes from the RAPL domains Windows publishes through the Energy Meter
+    counters: package as CPU, uncore (the integrated GPU) as GPU and DRAM as memory. Host is the
+    CPU package plus memory, as on Linux, and an NVIDIA GPU is added to the GPU and the host.
+    Without Energy Meter counters, the discharge rate of a battery powering the machine is the
+    host reading.
     """
+
+    _energy_joules: dict[UsageType, float] | None = None
+    _energy_read_at: float | None = None
+
+    def reset(self) -> None:
+        self._energy_joules = None
+        self._energy_read_at = None
+
+    async def _read_processor_energy(self) -> tuple[dict[UsageType, float], dict[UsageType, float]]:
+        """Return the joules and average watts each processor component used since the previous reading."""
+        counters = WindowsPowerInfo.get_energy_meter_joules()
+        if not counters:
+            self._energy_joules = None
+            self._energy_read_at = None
+            return {}, {}
+        if self._energy_joules is None or self._energy_read_at is None:
+            # The first reading opens the window. Read again shortly after so this collection still
+            # reports an average instead of no measurement at all.
+            self._energy_joules, self._energy_read_at = counters, time.monotonic()
+            await asyncio.sleep(_WINDOWS_FIRST_INTERVAL_SECONDS)
+            counters = WindowsPowerInfo.get_energy_meter_joules()
+            if not counters:
+                self._energy_joules = None
+                self._energy_read_at = None
+                return {}, {}
+        read_at = time.monotonic()
+        seconds = read_at - self._energy_read_at
+        previous = self._energy_joules or {}
+        self._energy_joules, self._energy_read_at = counters, read_at
+        joules: dict[UsageType, float] = {}
+        watts: dict[UsageType, float] = {}
+        for usage_type, current in counters.items():
+            before = previous.get(usage_type)
+            # A component that appears, restarts or does not advance has no measured interval.
+            if before is None or current <= before or seconds <= 0:
+                continue
+            joules[usage_type] = current - before
+            watts[usage_type] = joules[usage_type] / seconds
+        return joules, watts
 
     async def get_energy_usage(self) -> EnergyUsage:
         """
@@ -424,7 +471,53 @@ class WindowsEnergyConsumption(EnergyConsumption):
 
         :return: the generated energy usage.
         """
-        return EnergyUsage(host_energy_usage=None, gpu_energy_usage=NvidiaGPU.get_gpu_power_usage())
+        joules, watts = await self._read_processor_energy()
+        try:
+            nvidia_watts: float | None = NvidiaGPU.get_gpu_power_usage()
+        except HardwareNoGPUDetectedException as exception:
+            logger.debug(f"NVIDIA GPU not available: {exception}")
+            nvidia_watts = None
+        except Exception as exception:
+            logger.opt(exception=exception).warning("NVIDIA GPU probe failed")
+            nvidia_watts = None
+        gpu_watts = watts.get(UsageType.GPU)
+        gpu_joules = joules.get(UsageType.GPU)
+        if nvidia_watts is not None:
+            # NVIDIA is sampled as a rate by this collection, so the processor interval no longer
+            # describes the whole GPU. Consumers integrate the watts over their own interval instead.
+            gpu_watts = (gpu_watts or 0.0) + nvidia_watts
+            gpu_joules = None
+        host_joules: float | None = None
+        if watts.get(UsageType.CPU) is not None or watts.get(UsageType.MEMORY) is not None:
+            host_watts: float | None = (watts.get(UsageType.CPU) or 0.0) + (watts.get(UsageType.MEMORY) or 0.0)
+            host_watts += nvidia_watts or 0.0
+            # A host interval cannot include NVIDIA watts read at collection time, so leave it to
+            # consumers to integrate those watts when a discrete GPU is present.
+            if nvidia_watts is None:
+                host_joules = (joules.get(UsageType.CPU) or 0.0) + (joules.get(UsageType.MEMORY) or 0.0)
+        else:
+            host_watts = WindowsPowerInfo.get_battery_discharge_watts()
+        if host_watts is None and gpu_watts is None:
+            raise TracarbonException(
+                "No Windows power source is available: the Energy Meter counters and the battery "
+                "discharge rate report no usable reading, and no NVIDIA GPU was found."
+            )
+        interval_joules = {
+            usage_type: joules[usage_type] for usage_type in (UsageType.CPU, UsageType.MEMORY) if usage_type in joules
+        }
+        if gpu_joules is not None:
+            interval_joules[UsageType.GPU] = gpu_joules
+        if host_joules is not None:
+            interval_joules[UsageType.HOST] = host_joules
+        energy_usage = EnergyUsage(
+            host_energy_usage=host_watts,
+            cpu_energy_usage=watts.get(UsageType.CPU),
+            memory_energy_usage=watts.get(UsageType.MEMORY),
+            gpu_energy_usage=gpu_watts,
+            interval_joules=interval_joules,
+        )
+        logger.debug(f"The usage energy report measured on Windows is {energy_usage}.")
+        return energy_usage
 
 
 class AWSEC2EnergyConsumption(EnergyConsumption):

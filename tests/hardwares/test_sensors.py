@@ -29,6 +29,7 @@ from tracarbon.hardwares import EnergyUsage
 from tracarbon.hardwares import HardwareInfo
 from tracarbon.hardwares import UsageType
 from tracarbon.hardwares import WindowsEnergyConsumption
+from tracarbon.hardwares import WindowsPowerInfo
 from tracarbon.hardwares.cloud_providers import AWS
 from tracarbon.hardwares.cloud_providers import GCP
 from tracarbon.hardwares.cloud_providers import Azure
@@ -485,6 +486,8 @@ async def test_linux_keeps_amd_fallback_out_of_rapl_host_power(mocker, rapl_gpu)
 
 @pytest.mark.parametrize("gpu_power", [0.0, 50.0])
 async def test_windows_reports_gpu_power_without_inventing_host_power(mocker, gpu_power):
+    mocker.patch.object(WindowsPowerInfo, "get_energy_meter_joules", return_value=None)
+    mocker.patch.object(WindowsPowerInfo, "get_battery_discharge_watts", return_value=None)
     mocker.patch.object(NvidiaGPU, "get_gpu_power_usage", return_value=gpu_power)
 
     energy = await WindowsEnergyConsumption().get_energy_usage()

@@ -25,6 +25,7 @@ from tracarbon.hardwares import Pod
 from tracarbon.hardwares import Processes
 from tracarbon.hardwares import ProcessUsage
 from tracarbon.hardwares import WindowsEnergyConsumption
+from tracarbon.hardwares import WindowsPowerInfo
 from tracarbon.hardwares.gpu import NvidiaGPU
 
 
@@ -48,6 +49,8 @@ def test_get_exporter_by_name_should_raise_error():
 def test_run_metrics_reports_gpu_carbon_when_host_measurement_is_unavailable(mocker, capsys):
     mocker.patch.object(Country, "get_location", return_value=Country(name="fr", co2g_kwh=50.0))
     mocker.patch.object(EnergyConsumption, "from_platform", return_value=WindowsEnergyConsumption())
+    mocker.patch.object(WindowsPowerInfo, "get_energy_meter_joules", return_value=None)
+    mocker.patch.object(WindowsPowerInfo, "get_battery_discharge_watts", return_value=None)
     mocker.patch.object(NvidiaGPU, "get_gpu_power_usage", return_value=50.0)
     clock = mocker.patch("tracarbon.emissions.carbon_emissions.time")
     clock.monotonic.side_effect = [0.0, 1.0]

@@ -26,6 +26,7 @@ from tracarbon.hardwares.sensors import LinuxEnergyConsumption
 from tracarbon.hardwares.sensors import MacEnergyConsumption
 from tracarbon.hardwares.sensors import Sensor
 from tracarbon.hardwares.sensors import WindowsEnergyConsumption
+from tracarbon.hardwares.windows_power import WindowsPowerInfo
 
 __all__ = [
     "AMDRAPL",
@@ -55,6 +56,7 @@ __all__ = [
     "Sensor",
     "UsageType",
     "WindowsEnergyConsumption",
+    "WindowsPowerInfo",
 ]
 
 if KUBERNETES_INSTALLED:

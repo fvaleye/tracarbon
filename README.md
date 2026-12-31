@@ -111,7 +111,7 @@ Each process and its descendants get their share of the host CPU energy and carb
 | --- | --- |
 | Mac | ✅ Apple Silicon GPU energy via IOReport (no sudo), plus CPU, memory and Neural Engine energy when available. Excludes display and peripherals. Fallbacks: `powermetrics` (sudo), then `ioreg` system power for the whole machine. |
 | Linux | ✅ Intel and AMD power via [RAPL](https://web.eece.maine.edu/~vweaver/projects/rapl/). CPU power is the full package, which can include an integrated GPU. AMD requires kernel 5.11+ (powercap) or `amd_energy` (HWMON). Unreadable RAPL permits GPU-only readings. Host power and emissions remain unknown. |
-| Windows | ✅ NVIDIA GPU power via `nvidia-smi`. CPU, memory and host totals are unavailable. |
+| Windows | ✅ Processor RAPL domains via the [Energy Meter](https://learn.microsoft.com/windows-hardware/drivers/powermeter/energy-meter-interface) counters when the processor driver exposes them: package as CPU, uncore as GPU, DRAM as memory; host is package plus memory. Without those counters, a battery powering the machine reports host power. NVIDIA GPU via `nvidia-smi`. |
 
 ### Cloud providers
 
