@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.17.1](https://github.com/fvaleye/tracarbon/compare/v0.17.0...v0.17.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* leave the host application's Kubernetes client unchanged ([7df81a2](https://github.com/fvaleye/tracarbon/commit/7df81a2e9779821b9d412b63fd05df9c200d75aa))
+
+
+### Dependencies
+
+* **deps:** Bump python-dotenv from 1.2.4 to 1.2.5 in the python group ([83aefdd](https://github.com/fvaleye/tracarbon/commit/83aefddb54a2f3a03abfbadd32b5744fc7263c42))
+
 ## [0.17.0](https://github.com/fvaleye/tracarbon/compare/v0.16.0...v0.17.0) (2026-12-23)
 
 
