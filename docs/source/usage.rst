@@ -233,7 +233,8 @@ In Python, track the current process with any exporter:
 
 Pass ``with_processes([1234, 5678])`` to select other processes. Attribution uses each process tree's
 share of total CPU capacity: one busy core of four gets a quarter of host CPU power.
-On Linux, that power is the RAPL package, which can include an integrated GPU.
+On Linux, and on Windows when the Energy Meter counters expose RAPL, that power is the RAPL package,
+which can include an integrated GPU.
 ``energy_consumption_process_cpu`` reports watts and ``carbon_emission_process_cpu`` reports grams
 of CO2 eq, labelled with ``pid`` and ``process_name``.
 
