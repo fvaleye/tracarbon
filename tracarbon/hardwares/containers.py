@@ -50,11 +50,6 @@ if KUBERNETES_INSTALLED:
         namespace: str
         containers: List[Container]
 
-    def _core_v1_api() -> Any:
-        from kubernetes.client import CoreV1Api
-
-        return CoreV1Api()
-
     class Kubernetes(BaseModel):
         """
         Kubernetes client.
@@ -65,19 +60,22 @@ if KUBERNETES_INSTALLED:
         node_name: str | None = None
         group: str = "metrics.k8s.io"
         version: str = "v1beta1"
-        _core_api: Any = PrivateAttr(default_factory=_core_v1_api)
+        _core_api: Any = PrivateAttr()
 
         def __init__(self, **data: Any) -> None:
             from kubernetes import config
+            from kubernetes.client import ApiClient
+            from kubernetes.client import Configuration
+            from kubernetes.client import CoreV1Api
             from kubernetes.client import CustomObjectsApi
 
-            try:
-                config.load_incluster_config()
-            except Exception:
-                config.load_kube_config()
-
             if "api" not in data:
-                data["api"] = CustomObjectsApi()
+                configuration = Configuration()
+                try:
+                    config.load_incluster_config(client_configuration=configuration)
+                except Exception:
+                    config.load_kube_config(client_configuration=configuration)
+                data["api"] = CustomObjectsApi(ApiClient(configuration))
             if not data.get("node_name"):
                 data["node_name"] = os.environ.get("TRACARBON_KUBERNETES_NODE_NAME") or os.environ.get("NODE_NAME")
             if not data["node_name"]:
@@ -86,6 +84,7 @@ if KUBERNETES_INSTALLED:
                     "Set NODE_NAME from spec.nodeName with the Downward API."
                 )
             super().__init__(**data)
+            self._core_api = CoreV1Api(self.api.api_client)
 
         def refresh_namespaces(self) -> None:
             """

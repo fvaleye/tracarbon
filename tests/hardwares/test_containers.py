@@ -240,3 +240,23 @@ def test_kubernetes_uses_node_name_from_env(mocker, monkeypatch, caplog):
 
     assert kubernetes.node_name == "node-a"
     assert "NODE_NAME is not set" not in caplog.text
+
+
+def test_kubernetes_leaves_the_host_application_on_its_own_cluster(mocker, tmp_path):
+    kubeconfig = tmp_path / "config"
+    kubeconfig.write_text(
+        """
+        current-context: tracarbon
+        contexts: [{name: tracarbon, context: {cluster: tracarbon, user: tracarbon}}]
+        clusters: [{name: tracarbon, cluster: {server: "https://tracarbon"}}]
+        users: [{name: tracarbon, user: {}}]
+        """
+    )
+    mocker.patch("kubernetes.config.kube_config.KUBE_CONFIG_DEFAULT_LOCATION", str(kubeconfig))
+    host_application_cluster = CoreV1Api().api_client.configuration.host
+
+    kubernetes = Kubernetes()
+
+    assert kubernetes.api.api_client.configuration.host == "https://tracarbon"
+    assert kubernetes._core_api.api_client.configuration.host == "https://tracarbon"
+    assert CoreV1Api().api_client.configuration.host == host_application_cluster
