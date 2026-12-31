@@ -31,6 +31,7 @@ Guides and reference
 
    installation
    usage
+   methodology
    api_reference
    development
 

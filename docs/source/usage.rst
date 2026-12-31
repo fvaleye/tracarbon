@@ -70,14 +70,17 @@ exporter, set its prefix and its generators' locations explicitly. The CLI defau
 to collecting both power and carbon emissions; the Python builder collects carbon
 emissions.
 
+.. _carbon-intensity:
+
 Carbon intensity
 ================
 
 Bundled files
 -------------
 
-Without an API key, Tracarbon reads yearly lifecycle factors from its packaged
-country and cloud-region files. These are static estimates, not live readings.
+Without an API key, Tracarbon reads yearly factors from its packaged country and
+cloud-region files. These are static estimates, not live readings. See
+:doc:`methodology` for the emissions they count.
 Choose a country explicitly to avoid the IP geolocation request:
 
 .. code-block:: console
@@ -101,9 +104,8 @@ In Python, select the bundled country directly:
    print(tracker.report.total_co2g)
 
 ``Country.from_file`` uses the packaged data even when an API key is configured.
-Unsupported countries raise ``CountryIsMissing``. Bundled data only provides
-``lifecycle`` factors; choosing ``direct`` without a key logs a warning and uses
-the lifecycle value.
+Unsupported countries raise ``CountryIsMissing``. Bundled country factors are
+``lifecycle`` only: choosing ``direct`` without a key logs a warning and uses them.
 
 Live API
 --------
